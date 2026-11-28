@@ -34,16 +34,25 @@ final class View {
 	private $email;
 
 	/**
+	 * Whether the password-change requirements view was requested.
+	 *
+	 * @var bool
+	 */
+	private $requirements;
+
+	/**
 	 * Create the administration view.
 	 *
 	 * @param array|null $job Current job.
 	 * @param bool       $start_new Whether the chooser was requested.
 	 * @param bool       $email Whether email preferences were requested.
+	 * @param bool       $requirements Whether requirements status was requested.
 	 */
-	public function __construct( $job, $start_new = false, $email = false ) {
-		$this->job       = $job;
-		$this->start_new = $start_new;
-		$this->email     = $email;
+	public function __construct( $job, $start_new = false, $email = false, $requirements = false ) {
+		$this->job          = $job;
+		$this->start_new    = $start_new;
+		$this->email        = $email;
+		$this->requirements = $requirements;
 	}
 
 	/**
@@ -52,13 +61,16 @@ final class View {
 	 * @return void
 	 */
 	public function render() {
-		$job         = $this->job;
-		$active      = $job && $job['expires'] > time() && in_array( $job['status'], array( 'ready', 'running' ), true );
-		$owned       = $job && get_current_user_id() === $job['owner'];
-		$show_report = $owned && ! $active && ! $this->start_new;
-		$step        = $active && $owned ? ( 'ready' === $job['status'] ? 2 : 3 ) : ( $show_report ? 3 : 1 );
-		$icon        = plugins_url( 'assets/plugin-icon.png', dirname( __DIR__ ) . '/bulk_password_reset.php' );
-		$logo        = plugins_url( 'assets/ruben-woudsma-logo.png', dirname( __DIR__ ) . '/bulk_password_reset.php' );
+		$job          = $this->job;
+		$active       = $job && $job['expires'] > time() && in_array( $job['status'], array( 'ready', 'running' ), true );
+		$owned        = $job && get_current_user_id() === $job['owner'];
+		$show_report  = $owned && ! $active && ! $this->start_new;
+		$step         = $active && $owned ? ( 'ready' === $job['status'] ? 2 : 3 ) : ( $show_report ? 3 : 1 );
+		$icon         = plugins_url( 'assets/plugin-icon.png', dirname( __DIR__ ) . '/bulk_password_reset.php' );
+		$logo         = plugins_url( 'assets/ruben-woudsma-logo.png', dirname( __DIR__ ) . '/bulk_password_reset.php' );
+		$req_service  = new Requirements( new Service() );
+		$show_req_nav = $this->requirements || $req_service->has_any();
+		$on_workflow  = ! $this->email && ! $this->requirements;
 		?>
 		<div class="wrap bpr-app">
 			<header class="bpr-header">
@@ -74,11 +86,14 @@ final class View {
 			</header>
 
 			<nav class="bpr-navigation" aria-label="<?php esc_attr_e( 'Bulk Password Reset sections', 'bulk-password-reset' ); ?>">
-				<a href="<?php echo esc_url( Admin::url() ); ?>" <?php echo ! $this->email ? 'aria-current="page"' : ''; ?>><?php esc_html_e( 'Bulk reset', 'bulk-password-reset' ); ?></a>
+				<a href="<?php echo esc_url( Admin::url() ); ?>" <?php echo $on_workflow ? 'aria-current="page"' : ''; ?>><?php esc_html_e( 'Bulk reset', 'bulk-password-reset' ); ?></a>
 				<a href="<?php echo esc_url( add_query_arg( 'view', 'email', Admin::url() ) ); ?>" <?php echo $this->email ? 'aria-current="page"' : ''; ?>><?php esc_html_e( 'Email settings', 'bulk-password-reset' ); ?></a>
+				<?php if ( $show_req_nav ) : ?>
+					<a href="<?php echo esc_url( add_query_arg( 'view', 'requirements', Admin::url() ) ); ?>" <?php echo $this->requirements ? 'aria-current="page"' : ''; ?>><?php esc_html_e( 'Password requirements', 'bulk-password-reset' ); ?></a>
+				<?php endif; ?>
 			</nav>
 			<?php
-			if ( ! $this->email ) {
+			if ( $on_workflow ) {
 				$this->steps( $step ); }
 			?>
 
@@ -91,6 +106,8 @@ final class View {
 					<?php
 					if ( $this->email ) {
 						( new Email_View() )->render();
+					} elseif ( $this->requirements ) {
+						( new Requirements_View( $req_service ) )->render();
 					} elseif ( $active && ! $owned ) {
 						?>
 							<section class="bpr-card bpr-card-body"><h2><?php esc_html_e( 'A reset is already in progress', 'bulk-password-reset' ); ?></h2><p><?php esc_html_e( 'Another administrator has an active password reset on this site. They must finish or cancel it, or let it expire after 48 hours.', 'bulk-password-reset' ); ?></p></section>

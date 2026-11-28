@@ -40,6 +40,7 @@ final class Admin {
 		add_action( 'admin_post_bpr_process', array( $this, 'process' ) );
 		add_action( 'admin_post_bpr_email_save', array( $this, 'email_save' ) );
 		add_action( 'admin_post_bpr_email_test', array( $this, 'email_test' ) );
+		add_action( 'admin_post_bpr_requirement_clear', array( $this, 'requirement_clear' ) );
 		add_action( 'load-users.php', array( $this, 'users_preview' ) );
 		add_filter( 'bulk_actions-users', array( $this, 'bulk_actions' ) );
 		add_filter( 'handle_bulk_actions-users', array( $this, 'bulk_preview' ), 10, 3 );
@@ -279,6 +280,32 @@ final class Admin {
 	}
 
 	/**
+	 * Clear an eligible account's pending requirement after confirmation.
+	 *
+	 * @return void
+	 */
+	public function requirement_clear() {
+		$this->require_post();
+		$raw_id  = isset( $_POST['user_id'] ) && is_string( $_POST['user_id'] ) ? sanitize_text_field( wp_unslash( $_POST['user_id'] ) ) : '';
+		$user_id = ctype_digit( $raw_id ) ? absint( $raw_id ) : 0;
+		check_admin_referer( 'bpr_requirement_clear_' . $user_id );
+		if ( ! isset( $_POST['confirm_clear'] ) || '1' !== $_POST['confirm_clear'] ) {
+			$this->check_result( new \WP_Error( 'confirmation', __( 'Confirm before clearing a password-change requirement.', 'bulk-password-reset' ) ) );
+		}
+		$this->check_result( ( new Requirements( new Service() ) )->clear_by_operator( $user_id ) );
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'view'       => 'requirements',
+					'req_notice' => 'cleared',
+				),
+				self::url()
+			)
+		);
+		exit;
+	}
+
+	/**
 	 * Render the authorized administration screen.
 	 *
 	 * @return void
@@ -287,6 +314,6 @@ final class Admin {
 		$this->authorize();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation; starting a preview still requires its authorized POST and nonce.
 		$view = isset( $_GET['view'] ) && is_string( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
-		( new View( $this->jobs->current(), 'new' === $view, 'email' === $view ) )->render();
+		( new View( $this->jobs->current(), 'new' === $view, 'email' === $view, 'requirements' === $view ) )->render();
 	}
 }
