@@ -251,6 +251,7 @@ final class Requirements {
 					'fields'      => 'ID',
 					'number'      => 1,
 					'count_total' => true,
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bounded indexed scalar key lookup on wp_usermeta.
 					'meta_key'    => self::META_STATE,
 					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Exact scalar state lookup without LIKE scans.
 					'meta_value'  => $state,
@@ -296,6 +297,7 @@ final class Requirements {
 				'number'      => $size,
 				'paged'       => $page_num,
 				'count_total' => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Bounded paginated scalar key lookup on wp_usermeta.
 				'meta_key'    => self::META_STATE,
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Exact scalar state lookup without LIKE scans.
 				'meta_value'  => $status,

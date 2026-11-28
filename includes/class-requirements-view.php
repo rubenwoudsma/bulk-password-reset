@@ -38,9 +38,10 @@ final class Requirements_View {
 			return;
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only status filter, page number and fixed notice key on the authorized screen.
-		$status = isset( $_GET['req_status'] ) && is_string( $_GET['req_status'] ) ? sanitize_key( wp_unslash( $_GET['req_status'] ) ) : 'pending';
-		$page   = isset( $_GET['req_page'] ) && is_scalar( $_GET['req_page'] ) && ctype_digit( (string) $_GET['req_page'] ) ? max( 1, absint( wp_unslash( $_GET['req_page'] ) ) ) : 1;
-		$notice = isset( $_GET['req_notice'] ) && is_string( $_GET['req_notice'] ) ? sanitize_key( wp_unslash( $_GET['req_notice'] ) ) : '';
+		$status   = isset( $_GET['req_status'] ) && is_string( $_GET['req_status'] ) ? sanitize_key( wp_unslash( $_GET['req_status'] ) ) : 'pending';
+		$raw_page = isset( $_GET['req_page'] ) && is_string( $_GET['req_page'] ) ? sanitize_text_field( wp_unslash( $_GET['req_page'] ) ) : '';
+		$page     = ctype_digit( $raw_page ) ? max( 1, absint( $raw_page ) ) : 1;
+		$notice   = isset( $_GET['req_notice'] ) && is_string( $_GET['req_notice'] ) ? sanitize_key( wp_unslash( $_GET['req_notice'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		if ( ! in_array( $status, array( 'pending', 'completed', 'cleared' ), true ) ) {
 			$status = 'pending';
