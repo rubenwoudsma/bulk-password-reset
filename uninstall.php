@@ -34,3 +34,6 @@ if ( is_multisite() ) {
 	delete_option( 'bpr_options' );
 	delete_option( 'bpr_email_settings' );
 }
+
+delete_metadata( 'user', 0, '_bpr_state', '', true );
+delete_metadata( 'user', 0, '_bpr_state_meta', '', true );

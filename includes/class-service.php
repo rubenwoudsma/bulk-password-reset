@@ -23,6 +23,18 @@ final class Service {
 	}
 
 	/**
+	 * Whether an account holds privileged capabilities and must never be targeted or gated.
+	 *
+	 * @param \WP_User $user Candidate account.
+	 * @return bool
+	 */
+	public static function is_privileged( $user ) {
+		return is_super_admin( $user->ID )
+			|| user_can( $user, 'manage_options' ) || user_can( $user, 'edit_users' )
+			|| ! empty( $user->allcaps['manage_options'] ) || ! empty( $user->allcaps['edit_users'] );
+	}
+
+	/**
 	 * Protect privileged accounts even when they also hold an ordinary role.
 	 * Multisite passwords are global, so require site membership as well.
 	 *
@@ -34,9 +46,7 @@ final class Service {
 			&& get_current_user_id() !== $user->ID
 			&& current_user_can( 'edit_user', $user->ID )
 			&& is_user_member_of_blog( $user->ID, get_current_blog_id() )
-			&& ! is_super_admin( $user->ID )
-			&& ! user_can( $user, 'manage_options' ) && ! user_can( $user, 'edit_users' )
-			&& empty( $user->allcaps['manage_options'] ) && empty( $user->allcaps['edit_users'] );
+			&& ! self::is_privileged( $user );
 	}
 
 	/**
@@ -195,6 +205,7 @@ final class Service {
 			if ( 'invalidate' === $mode ) {
 				wp_set_password( wp_generate_password( 64, true, true ), $user->ID );
 				\WP_Session_Tokens::get_instance( $user->ID )->destroy_all();
+				Requirements::clear_by_system( $user->ID, 'invalidated', get_current_user_id() );
 				$result['invalidated'] = true;
 				$user                  = get_user_by( 'id', $id );
 				if ( ! $user ) {

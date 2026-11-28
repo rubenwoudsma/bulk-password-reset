@@ -25,6 +25,8 @@ define( 'BULK_PASSWORD_RESET_VERSION', '2.1.0' );
 require_once __DIR__ . '/includes/class-email-settings.php';
 require_once __DIR__ . '/includes/class-email.php';
 require_once __DIR__ . '/includes/class-email-view.php';
+require_once __DIR__ . '/includes/class-requirements.php';
+require_once __DIR__ . '/includes/class-requirements-view.php';
 require_once __DIR__ . '/includes/class-service.php';
 require_once __DIR__ . '/includes/class-jobs.php';
 require_once __DIR__ . '/includes/class-view.php';
