@@ -117,6 +117,8 @@ class SvnReportTest(unittest.TestCase):
         self.assertEqual({"added": 1}, data["svn_entries"])
         self.assertIn("No SVN commit was performed", markdown)
         self.assertIn("does not verify the password", markdown)
+        self.assertIn("Keep that gate false between authorized releases", markdown)
+        self.assertNotIn("closure notice", markdown)
         self.assertEqual({"status", "info", "diff"}, {call.args[0][0] for call in reader.call_args_list})
         self.assertEqual(markdown, (self.root / "summary.md").read_text(encoding="utf-8"))
 
