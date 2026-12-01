@@ -381,24 +381,70 @@ final class CliTest extends TestCase
             self::markTestSkipped('Multisite-only CLI checks; covered by the multisite CI matrix.');
         }
 
-        $siteAdmin = $this->user('administrator');
-        revoke_super_admin($siteAdmin);
-        $denied = $this->wp(['preview', '--roles=subscriber', '--user=' . $siteAdmin]);
-        self::assertSame(Cli::EXIT_ERROR, $denied['code']);
-
         $subsiteDomain = 'bpr-cli-' . wp_rand(10000, 99999) . '.example.test';
         $blogId = wpmu_create_blog($subsiteDomain, '/', 'CLI Subsite', $this->admin);
         self::assertIsInt($blogId);
         $this->blogs[] = $blogId;
+        $subsiteUrl = get_site_url($blogId);
+        $rootUrl = home_url();
+
+        $siteAdmin = $this->user('administrator');
+        revoke_super_admin($siteAdmin);
+        $denied = $this->wp(['preview', '--roles=subscriber', '--user=' . $siteAdmin, '--url=' . $rootUrl], '', [], false);
+        self::assertSame(Cli::EXIT_ERROR, $denied['code']);
 
         $rootOnlyMember = $this->user('subscriber');
+        $rootPassBefore = get_userdata($rootOnlyMember)->user_pass;
         $subsiteMember = $this->user('subscriber');
         remove_user_from_blog($subsiteMember, get_current_blog_id());
         add_user_to_blog($blogId, $subsiteMember, 'subscriber');
+        $subsitePassBefore = get_userdata($subsiteMember)->user_pass;
 
+        // Seed an active job on the root site to prove missing --url cannot advance or cancel it.
+        $rootJob = $this->jobs->create([], [$rootOnlyMember], 'link', '');
+        self::assertIsArray($rootJob);
+
+        // 1. Implicit default site (no --url) must fail across all subcommands before any state mutation.
+        foreach ([
+            ['preview', '--roles=subscriber', '--user=' . $this->admin],
+            ['status', '--user=' . $this->admin],
+            ['start', '--roles=subscriber', '--mode=invalidate', '--yes', '--user=' . $this->admin],
+            ['resume', $rootJob['id'], '--yes', '--user=' . $this->admin],
+            ['cancel', $rootJob['id'], '--yes', '--user=' . $this->admin],
+        ] as $missingUrlArgs) {
+            $missing = $this->wp($missingUrlArgs, '', [], false);
+            self::assertSame(Cli::EXIT_ERROR, $missing['code']);
+            self::assertStringContainsString('--url=<url>', $missing['stderr']);
+        }
+
+        // 2. Even a url: entry in wp-cli.yml must NOT satisfy site selection without an explicit --url CLI flag.
+        $configFile = rtrim(sys_get_temp_dir(), '/\\') . '/bpr-wp-cli-' . wp_generate_uuid4() . '.yml';
+        file_put_contents($configFile, "url: {$rootUrl}\n");
+        try {
+            $fromConfigOnly = $this->wp(
+                ['start', '--roles=subscriber', '--mode=invalidate', '--yes', '--user=' . $this->admin],
+                '',
+                ['WP_CLI_CONFIG_PATH' => $configFile],
+                false
+            );
+            self::assertSame(Cli::EXIT_ERROR, $fromConfigOnly['code']);
+            self::assertStringContainsString('--url=<url>', $fromConfigOnly['stderr']);
+        } finally {
+            if (is_file($configFile)) {
+                unlink($configFile);
+            }
+        }
+
+        wp_cache_flush();
+        self::assertSame($rootJob, get_option(Jobs::OPTION));
+        self::assertFalse(get_blog_option($blogId, Jobs::OPTION));
+        self::assertSame($rootPassBefore, get_userdata($rootOnlyMember)->user_pass);
+        self::assertSame($subsitePassBefore, get_userdata($subsiteMember)->user_pass);
+        self::assertSame([], $this->spooledMails());
+
+        // 3. Explicit --url=<subsite> targets only that subsite and leaves the root site's job and members untouched.
         $sessions = WP_Session_Tokens::get_instance($subsiteMember);
         $token = $sessions->create(time() + HOUR_IN_SECONDS);
-        $subsiteUrl = get_site_url($blogId);
 
         $run = $this->wp([
             'start',
@@ -408,7 +454,7 @@ final class CliTest extends TestCase
             '--format=json',
             '--user=' . $this->admin,
             '--url=' . $subsiteUrl,
-        ]);
+        ], '', [], false);
         self::assertSame(Cli::EXIT_OK, $run['code']);
         self::assertStringContainsString('Multisite:', $run['stderr']);
         $report = $this->decodeJson($run['stdout']);
@@ -417,17 +463,52 @@ final class CliTest extends TestCase
         self::assertSame(1, $report['invalidated']);
 
         wp_cache_flush();
+        self::assertSame($rootJob, get_option(Jobs::OPTION));
+        self::assertSame($rootPassBefore, get_userdata($rootOnlyMember)->user_pass);
         self::assertFalse(WP_Session_Tokens::get_instance($subsiteMember)->verify($token));
         $recipients = array_column($this->spooledMails(), 'to');
         self::assertSame([get_userdata($subsiteMember)->user_email], $recipients);
         self::assertNotContains(get_userdata($rootOnlyMember)->user_email, $recipients);
+
+        // 4. Explicit --url=<subsite> also scopes cancel/resume to that subsite without touching the root site's job.
+        switch_to_blog($blogId);
+        try {
+            $subsitePendingJob = $this->jobs->create([], [$subsiteMember], 'link', '');
+            self::assertIsArray($subsitePendingJob);
+        } finally {
+            restore_current_blog();
+        }
+        $cancelledSubsite = $this->wp([
+            'cancel',
+            $subsitePendingJob['id'],
+            '--yes',
+            '--format=json',
+            '--user=' . $this->admin,
+            '--url=' . $subsiteUrl,
+        ], '', [], false);
+        self::assertSame(Cli::EXIT_OK, $cancelledSubsite['code']);
+        self::assertSame('cancelled', $this->decodeJson($cancelledSubsite['stdout'])['status']);
+        wp_cache_flush();
+        self::assertSame($rootJob, get_option(Jobs::OPTION));
     }
 
-    private function wp(array $subcommandArgs, string $stdin = '', array $extraEnv = []): array
+    private function wp(array $subcommandArgs, string $stdin = '', array $extraEnv = [], bool $autoMultisiteUrl = true): array
     {
         $wpBin = $this->locateWpCli();
         $repoRoot = dirname(__DIR__);
         $wpRoot = (string) getenv('BPR_WP_ROOT');
+        if ($autoMultisiteUrl && is_multisite()) {
+            $hasUrlArg = false;
+            foreach ($subcommandArgs as $arg) {
+                if (str_starts_with($arg, '--url=')) {
+                    $hasUrlArg = true;
+                    break;
+                }
+            }
+            if (!$hasUrlArg) {
+                $subcommandArgs[] = '--url=' . home_url();
+            }
+        }
         $cmd = array_merge(
             [
                 PHP_BINARY,
@@ -493,7 +574,7 @@ final class CliTest extends TestCase
         return is_array($decoded) ? $decoded : [];
     }
 
-    private function inProcess(callable $invoke): array
+    private function inProcess(callable $invoke, bool $explicitSite = true): array
     {
         require_once dirname(__DIR__) . '/includes/class-cli.php';
         $lines = [];
@@ -512,7 +593,7 @@ final class CliTest extends TestCase
                 throw new RuntimeException('CLI_HALT', $code);
             }
             return false;
-        });
+        }, $explicitSite);
         try {
             $invoke($cli);
         } catch (RuntimeException $halt) {

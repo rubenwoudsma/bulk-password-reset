@@ -37,7 +37,7 @@ See the [email settings screen](docs/email-settings.png) and a [fictional HTML t
 
 When WP-CLI is available, `wp bulk-password-reset` exposes the same recipient protections, localized plain-text/HTML email snapshots, bounded 20-user batches, checkpoints and ownership rules without keeping a browser tab open. WP-CLI is optional; the command class is not loaded during web requests.
 
-Always pass an explicit authorized WordPress operator with `--user=<id|login>` (and `--url=<site-url>` on multisite, using a super administrator):
+Always pass an explicit authorized WordPress operator with `--user=<id|login>` (and an explicit `--url=<site-url>` command-line flag on multisite, using a super administrator; implicit default-site selection and `wp-cli.yml` `url` defaults are rejected):
 
 ```sh
 wp bulk-password-reset preview --roles=subscriber --user=admin

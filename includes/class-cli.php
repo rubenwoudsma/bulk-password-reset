@@ -40,16 +40,25 @@ final class Cli {
 	private $io;
 
 	/**
+	 * Optional override for explicit site-target detection in in-process tests.
+	 *
+	 * @var bool|null
+	 */
+	private $explicit_site;
+
+	/**
 	 * Create the WP-CLI command adapter.
 	 *
 	 * @param Jobs          $jobs Service coordinating persisted jobs.
 	 * @param Service       $service Password-reset policy.
 	 * @param callable|null $io Optional test IO handler.
+	 * @param bool|null     $explicit_site Optional test override for explicit CLI --url presence.
 	 */
-	public function __construct( $jobs, $service, $io = null ) {
-		$this->jobs    = $jobs;
-		$this->service = $service;
-		$this->io      = $io;
+	public function __construct( $jobs, $service, $io = null, $explicit_site = null ) {
+		$this->jobs          = $jobs;
+		$this->service       = $service;
+		$this->io            = $io;
+		$this->explicit_site = $explicit_site;
 	}
 
 	/**
@@ -665,12 +674,12 @@ final class Cli {
 	}
 
 	/**
-	 * Enforce an explicit, authorized WordPress operator even on shell access.
+	 * Enforce an explicit, authorized WordPress operator and (on multisite) an explicit --url=<url> CLI target.
 	 *
 	 * @return void
 	 */
 	private function require_operator() {
-		if ( 0 === get_current_user_id() ) {
+		if ( 0 === get_current_user_id() || ( is_multisite() && ! $this->has_explicit_site_target() ) ) {
 			$this->fail(
 				is_multisite()
 					? __( 'Specify an authorized super administrator with --user=<id|login> and target site with --url=<url>.', 'bulk-password-reset' )
@@ -682,6 +691,43 @@ final class Cli {
 		if ( ! Service::can_manage() ) {
 			$this->fail( __( 'You cannot perform bulk password resets.', 'bulk-password-reset' ), self::EXIT_ERROR );
 		}
+	}
+
+	/**
+	 * Verify that an explicit --url=<url> flag was passed on the command line rather than relying on
+	 * WP-CLI's implicit network root fallback or a default url entry in wp-cli.yml.
+	 *
+	 * @return bool
+	 */
+	private function has_explicit_site_target() {
+		if ( is_bool( $this->explicit_site ) ) {
+			return $this->explicit_site;
+		}
+		if ( ! class_exists( '\WP_CLI' ) || ! method_exists( '\WP_CLI', 'get_runner' ) ) {
+			return false;
+		}
+		$runner = \WP_CLI::get_runner();
+		$url    = is_object( $runner ) && isset( $runner->config['url'] ) && is_string( $runner->config['url'] )
+			? trim( $runner->config['url'] )
+			: '';
+		if ( '' === $url ) {
+			return false;
+		}
+		$tokens = isset( $GLOBALS['argv'] ) && is_array( $GLOBALS['argv'] )
+			? array_slice( $GLOBALS['argv'], 1 )
+			: array();
+		foreach ( $tokens as $token ) {
+			if ( ! is_string( $token ) ) {
+				continue;
+			}
+			if ( '--' === $token ) {
+				break;
+			}
+			if ( str_starts_with( $token, '--url=' ) && '' !== trim( substr( $token, 6 ) ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

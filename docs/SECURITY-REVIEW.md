@@ -8,7 +8,7 @@ Email preferences use the same operator checks as bulk resets, with separate POS
 
 ## Optional WP-CLI adapter
 
-The CLI class loads only when `WP_CLI` is active and reuses `Service`, `Jobs`, `Email_Settings` and `Email`. It never authorizes a command merely because `WP_CLI` is true: an explicit `--user` passing `Service::can_manage()` (including super-administrator status on multisite) is required. CLI `preview` is read-only and leaves any stored job untouched; `status` hides non-owned job IDs and failure lists from other administrators. Output never includes passwords, reset keys/URLs, email bodies or recipient email addresses.
+The CLI class loads only when `WP_CLI` is active and reuses `Service`, `Jobs`, `Email_Settings` and `Email`. It never authorizes a command merely because `WP_CLI` is true: an explicit `--user` passing `Service::can_manage()` is required, and on multisite an explicit `--url=<site-url>` command-line option (plus super-administrator status) is required rather than accepting WP-CLI's default root site or a `wp-cli.yml` `url` entry. CLI `preview` is read-only and leaves any stored job untouched; `status` hides non-owned job IDs and failure lists from other administrators. Output never includes passwords, reset keys/URLs, email bodies or recipient email addresses.
 
 ## Baselines examined
 

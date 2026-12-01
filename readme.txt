@@ -97,7 +97,7 @@ The plugin uses your existing WordPress mail configuration. Standard PHPMailer/S
 
 = Can I run bulk password resets with WP-CLI? =
 
-Yes, when WP-CLI is installed on your server. WP-CLI is completely optional and never required for dashboard use. Run `wp bulk-password-reset` with `preview`, `start`, `status`, `resume` or `cancel`, supplying an authorized `--user` (and `--url` on multisite, using a super administrator). CLI previews are read-only and preserve existing reports; `start` and `cancel` require interactive confirmation or `--yes`.
+Yes, when WP-CLI is installed on your server. WP-CLI is completely optional and never required for dashboard use. Run `wp bulk-password-reset` with `preview`, `start`, `status`, `resume` or `cancel`, supplying an authorized `--user` (and an explicit `--url=<site-url>` command-line flag on multisite, using a super administrator; implicit default-site selection and `wp-cli.yml` `url` defaults do not satisfy this). CLI previews are read-only and preserve existing reports; `start` and `cancel` require interactive confirmation or `--yes`.
 
 = What does a successful email count mean? =
 
