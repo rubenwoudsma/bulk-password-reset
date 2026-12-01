@@ -1,4 +1,5 @@
 name: Sync published readme
+run-name: "Tested up to 7.2 for SVN 2.0.2 — ${{ inputs.dry_run && 'preview' || 'apply' }}"
 
 on:
   workflow_dispatch:
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   sync:
-    if: github.repository == 'rubenwoudsma/bulk-password-reset' && github.ref == 'refs/heads/master'
+    if: github.repository == 'rubenwoudsma/bulk-password-reset' && github.ref == 'refs/heads/maintenance/tested-up-to-7.2-2.0.2'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: wordpress-org
@@ -25,15 +26,44 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Sync only an existing matching stable release
+      - name: Ensure SVN is available
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v svn >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes subversion
+          fi
+          svn --version --quiet
+      - name: Preview or apply the authorized compatibility metadata correction
+        shell: bash
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           DEPLOY_ENABLED: ${{ vars.WPORG_DEPLOY_ENABLED }}
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         run: |
+          set -euo pipefail
           if [ "$DRY_RUN" != true ] && [ "$DEPLOY_ENABLED" != true ]; then
             echo 'WordPress.org publication is not enabled.'
             exit 1
           fi
-          bash .github/scripts/sync-readme.sh
+          bash -n .github/scripts/sync-readme.sh
+          bash .github/scripts/sync-readme.sh | tee tested-up-to.log
+          test -s tested-up-to.log
+          {
+            echo '### WordPress 7.2 readme metadata'
+            echo 'Targets: trunk/readme.txt and tags/2.0.2/readme.txt only.'
+            echo 'Stable tag remains 2.0.2. No plugin code, assets or release tags are changed.'
+            echo "Dry run: $DRY_RUN"
+            echo '```text'
+            cat tested-up-to.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tested-up-to-svn-log
+          path: tested-up-to.log
+          if-no-files-found: warn
+          retention-days: 14

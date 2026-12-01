@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Inspired by Joost de Valk's readme-sync workflow; only existing readmes change.
+# Isolated, explicitly authorized contributor correction for SVN 2.0.2.
 set -euo pipefail
 
 read_tag() {
   awk 'tolower($0) ~ /^stable tag:[[:space:]]*/ { sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]*$/, ""); print }' "$1"
 }
 
-release=$(read_tag readme.txt)
+release=2.0.2
 if [[ ! "$release" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo 'Expected exactly one numeric Stable tag.' >&2
   exit 1
@@ -30,9 +30,32 @@ for target in "${targets[@]}"; do
   fi
 done
 
-for target in "${targets[@]}"; do
-  cp -- readme.txt "$target"
-done
+# Fail if either remote file changed since the reviewed two-line patch.
+# Change only the verified Tested up to line in the two published 2.0.2 readmes.
+python3 - "${targets[@]}" <<'PY'
+import hashlib
+from pathlib import Path
+import sys
+
+before = '326693df76da541830face2d5dba9a137a6b253f75eb65ee2832c5b279624fa8'
+after = '0461f11d1fa76545938a13c900658f488ff4f78196007eaf5107a61d5c6bd35f'
+updates = []
+for argument in sys.argv[1:]:
+    target = Path(argument)
+    original = target.read_bytes()
+    digest = hashlib.sha256(original).hexdigest()
+    if digest == after:
+        continue
+    if digest != before:
+        raise SystemExit('Published readme differs from the reviewed patch; no commit is permitted.')
+    changed = original.replace(b'Tested up to: 7.1\n', b'Tested up to: 7.2\n', 1)
+    if hashlib.sha256(changed).hexdigest() != after:
+        raise SystemExit('Compatibility metadata transformation did not match the approved content.')
+    updates.append((target, changed))
+for target, changed in updates:
+    target.write_bytes(changed)
+print('Both 2.0.2 readmes match the reviewed Tested up to: 7.2 content.')
+PY
 
 if [[ -z "$(svn status "$checkout")" ]]; then
   echo 'The published readmes already match.'
@@ -49,4 +72,4 @@ fi
 : "${SVN_PASSWORD:?Configure SVN_PASSWORD}"
 svn commit "${targets[@]}" --non-interactive --no-auth-cache \
   --username "$SVN_USERNAME" --password "$SVN_PASSWORD" \
-  --message "Update Bulk Password Reset $release readme"
+  --message "Mark Bulk Password Reset $release tested up to WordPress 7.2"
