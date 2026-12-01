@@ -435,6 +435,19 @@ final class CliTest extends TestCase
             }
         }
 
+        // 3. Conflicting targets (deprecated --blog override, duplicate --url, or unmatched path fallback) must fail before any state mutation.
+        foreach ([
+            ['start', '--roles=subscriber', '--mode=invalidate', '--yes', '--user=' . $this->admin, '--url=' . $subsiteUrl, '--blog=' . $rootUrl],
+            ['resume', $rootJob['id'], '--yes', '--user=' . $this->admin, '--url=' . $subsiteUrl, '--blog=' . $rootUrl],
+            ['cancel', $rootJob['id'], '--yes', '--user=' . $this->admin, '--url=' . $subsiteUrl, '--blog=' . $rootUrl],
+            ['start', '--roles=subscriber', '--mode=invalidate', '--yes', '--user=' . $this->admin, '--url=' . $subsiteUrl, '--url=' . $rootUrl],
+            ['start', '--roles=subscriber', '--mode=invalidate', '--yes', '--user=' . $this->admin, '--url=' . rtrim($rootUrl, '/') . '/unmatched-subsite'],
+        ] as $conflictingTargetArgs) {
+            $conflicting = $this->wp($conflictingTargetArgs, '', [], false);
+            self::assertSame(Cli::EXIT_ERROR, $conflicting['code']);
+            self::assertStringContainsString('--url=<url>', $conflicting['stderr']);
+        }
+
         wp_cache_flush();
         self::assertSame($rootJob, get_option(Jobs::OPTION));
         self::assertFalse(get_blog_option($blogId, Jobs::OPTION));
@@ -442,7 +455,7 @@ final class CliTest extends TestCase
         self::assertSame($subsitePassBefore, get_userdata($subsiteMember)->user_pass);
         self::assertSame([], $this->spooledMails());
 
-        // 3. Explicit --url=<subsite> targets only that subsite and leaves the root site's job and members untouched.
+        // 4. Explicit --url=<subsite> targets only that subsite and leaves the root site's job and members untouched.
         $sessions = WP_Session_Tokens::get_instance($subsiteMember);
         $token = $sessions->create(time() + HOUR_IN_SECONDS);
 

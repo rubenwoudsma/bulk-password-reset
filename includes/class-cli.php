@@ -694,8 +694,8 @@ final class Cli {
 	}
 
 	/**
-	 * Verify that an explicit --url=<url> flag was passed on the command line rather than relying on
-	 * WP-CLI's implicit network root fallback or a default url entry in wp-cli.yml.
+	 * Verify that a single explicit --url=<url> flag was passed on the command line (without deprecated
+	 * blog overrides) and that WordPress loaded that exact multisite target.
 	 *
 	 * @return bool
 	 */
@@ -707,15 +707,20 @@ final class Cli {
 			return false;
 		}
 		$runner = \WP_CLI::get_runner();
-		$url    = is_object( $runner ) && isset( $runner->config['url'] ) && is_string( $runner->config['url'] )
-			? trim( $runner->config['url'] )
-			: '';
-		if ( '' === $url ) {
+		if ( ! is_object( $runner ) ) {
 			return false;
 		}
-		$tokens = isset( $GLOBALS['argv'] ) && is_array( $GLOBALS['argv'] )
+		if ( isset( $runner->config['blog'] ) && is_string( $runner->config['blog'] ) && '' !== trim( $runner->config['blog'] ) ) {
+			return false;
+		}
+		$runner_target = isset( $runner->config['url'] ) ? $this->normalize_site_target( $runner->config['url'] ) : '';
+		if ( '' === $runner_target ) {
+			return false;
+		}
+		$tokens   = isset( $GLOBALS['argv'] ) && is_array( $GLOBALS['argv'] )
 			? array_slice( $GLOBALS['argv'], 1 )
 			: array();
+		$cli_urls = array();
 		foreach ( $tokens as $token ) {
 			if ( ! is_string( $token ) ) {
 				continue;
@@ -723,11 +728,60 @@ final class Cli {
 			if ( '--' === $token ) {
 				break;
 			}
-			if ( str_starts_with( $token, '--url=' ) && '' !== trim( substr( $token, 6 ) ) ) {
-				return true;
+			if ( '--blog' === $token || str_starts_with( $token, '--blog=' ) || '--url' === $token ) {
+				return false;
+			}
+			if ( str_starts_with( $token, '--url=' ) ) {
+				$parsed = $this->normalize_site_target( substr( $token, 6 ) );
+				if ( '' === $parsed ) {
+					return false;
+				}
+				$cli_urls[] = $parsed;
 			}
 		}
-		return false;
+		if ( 1 !== count( $cli_urls ) || $cli_urls[0] !== $runner_target ) {
+			return false;
+		}
+		$loaded_targets = array(
+			$this->normalize_site_target( home_url() ),
+			$this->normalize_site_target( site_url() ),
+		);
+		$current_site = function_exists( 'get_site' ) ? get_site( get_current_blog_id() ) : null;
+		if ( $current_site instanceof \WP_Site ) {
+			$loaded_targets[] = $this->normalize_site_target( $current_site->domain . $current_site->path );
+		}
+		return in_array( $cli_urls[0], array_filter( $loaded_targets ), true );
+	}
+
+	/**
+	 * Normalize a site URL or domain/path target to lowercase host[:port]/path for comparison.
+	 *
+	 * @param mixed $raw Candidate URL or host/path string.
+	 * @return string Normalized target, or empty string when invalid.
+	 */
+	private function normalize_site_target( $raw ) {
+		if ( ! is_string( $raw ) ) {
+			return '';
+		}
+		$raw = trim( $raw );
+		if ( '' === $raw ) {
+			return '';
+		}
+		if ( ! str_contains( $raw, '://' ) ) {
+			$raw = 'http://' . ltrim( $raw, '/' );
+		}
+		$parts = wp_parse_url( $raw );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! empty( $parts['query'] ) || ! empty( $parts['fragment'] ) ) {
+			return '';
+		}
+		$scheme = isset( $parts['scheme'] ) ? strtolower( (string) $parts['scheme'] ) : 'http';
+		$host   = strtolower( (string) $parts['host'] );
+		$port   = isset( $parts['port'] ) ? (int) $parts['port'] : 0;
+		if ( $port > 0 && ! ( 'http' === $scheme && 80 === $port ) && ! ( 'https' === $scheme && 443 === $port ) ) {
+			$host .= ':' . $port;
+		}
+		$path = isset( $parts['path'] ) ? trim( (string) $parts['path'], '/' ) : '';
+		return '' === $path ? $host . '/' : $host . '/' . strtolower( $path );
 	}
 
 	/**
