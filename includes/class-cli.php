@@ -746,7 +746,7 @@ final class Cli {
 			$this->normalize_site_target( home_url() ),
 			$this->normalize_site_target( site_url() ),
 		);
-		$current_site = function_exists( 'get_site' ) ? get_site( get_current_blog_id() ) : null;
+		$current_site   = function_exists( 'get_site' ) ? get_site( get_current_blog_id() ) : null;
 		if ( $current_site instanceof \WP_Site ) {
 			$loaded_targets[] = $this->normalize_site_target( $current_site->domain . $current_site->path );
 		}
