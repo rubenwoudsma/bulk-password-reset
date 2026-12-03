@@ -43,6 +43,26 @@ final class Admin {
 		add_action( 'load-users.php', array( $this, 'users_preview' ) );
 		add_filter( 'bulk_actions-users', array( $this, 'bulk_actions' ) );
 		add_filter( 'handle_bulk_actions-users', array( $this, 'bulk_preview' ), 10, 3 );
+		add_filter( 'plugin_row_meta', array( $this, 'plugin_row_meta' ), 10, 2 );
+	}
+
+	/**
+	 * Add an optional review link to this plugin's installed Plugins row.
+	 *
+	 * @param string[] $links Existing plugin metadata links.
+	 * @param string   $plugin_file Plugin basename relative to the plugins directory.
+	 * @return string[] Plugin metadata links.
+	 */
+	public function plugin_row_meta( $links, $plugin_file ) {
+		if ( plugin_basename( dirname( __DIR__ ) . '/bulk_password_reset.php' ) === $plugin_file ) {
+			$links[] = sprintf(
+				'<a href="%1$s">%2$s</a>',
+				esc_url( 'https://wordpress.org/support/plugin/bulk-password-reset/reviews/#new-post' ),
+				esc_html__( 'Leave a review', 'bulk-password-reset' )
+			);
+		}
+
+		return $links;
 	}
 
 	/**
