@@ -1,16 +1,16 @@
 name: Plugin readme preview
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - readme.txt
       - '**/*.php'
       - '.wordpress-org/**'
+      - '.github/workflows/readme-preview.yml'
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: readme-preview-${{ github.event.pull_request.number }}
@@ -22,6 +22,51 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      # Intentionally no checkout: untrusted pull-request files are read as data.
-      # Do not execute PR scripts in this privileged workflow.
-      - uses: jdevalk/plugin-page-preview@2200faaecd4ec148bd4e861a68bd8f3ab0619bac # v1
+      # Only the pinned preview tool is checked out. PR files are read as data.
+      - name: Fetch the pinned preview parser
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jdevalk/plugin-page-preview
+          ref: 2200faaecd4ec148bd4e861a68bd8f3ab0619bac # v1
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, sodium
+          coverage: none
+      - name: Validate readme and write the directory preview summary
+        env:
+          PREVIEW_READ_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFile, readFile } from "node:fs/promises";
+          import { loadGitHubPlugin, parseGitHubSource } from "./public/github-source.js";
+          import { collectPreflight } from "./public/preflight.js";
+          import { latestWordPressMajor } from "./public/wordpress-version.js";
+          import { parseReadme } from "./scripts/native-parser.mjs";
+          import { makeComment } from "./action/comment.mjs";
+
+          const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
+          const { repo, sha } = event.pull_request.head;
+          const source = parseGitHubSource({ repo: repo.full_name, ref: sha, path: "" });
+          const summary = report => appendFile(process.env.GITHUB_STEP_SUMMARY, report + "\n");
+          try {
+            const plugin = await loadGitHubPlugin(source, {
+              fetcher: (url, options) => fetch(url, new URL(url).origin === "https://api.github.com"
+                ? { ...options, redirect: "error", headers: { Authorization: `Bearer ${process.env.PREVIEW_READ_TOKEN}` } }
+                : options),
+            });
+            const parsed = await parseReadme(plugin.readme, plugin.headers);
+            let wordpress;
+            try {
+              wordpress = { status: "ready", major: await latestWordPressMajor() };
+            } catch {
+              wordpress = { status: "error" };
+            }
+            await summary(makeComment(source, collectPreflight(parsed, { ...plugin, wordpress })));
+          } catch (error) {
+            await summary(makeComment(source, [], error.message));
+            process.exitCode = 1;
+          }
+          JS
