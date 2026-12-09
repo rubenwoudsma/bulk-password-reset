@@ -70,6 +70,7 @@ Requires WordPress 6.8 or newer and PHP 8.2 or newer.
 1. Select recipient roles, choose the reset mode, and add an optional email note.
 2. Review candidate accounts and explicitly confirm before starting a reset.
 3. Review the completed reset on step 3, then choose Start a new reset when ready.
+4. Preview the optional HTML password reset email with your site logo and a clear reset button.
 
 == Frequently Asked Questions ==
 
@@ -119,6 +120,7 @@ The old settings, including stored shared passwords and custom keys, are deleted
 * Add protected email settings, nonfunctional previews and test mail restricted to the current administrator's profile address.
 * Capture email preferences per job; preserve plain-text formatting for jobs created before this feature.
 * Add optional WP-CLI commands (`wp bulk-password-reset`) for read-only previews, confirmed batch execution, status, resume and cancellation.
+* Add a Leave a review link to the installed Plugins screen.
 
 = 2.0.2 =
 * Preserve usernames ending in a period when reset links are made clickable, in both reset modes.
