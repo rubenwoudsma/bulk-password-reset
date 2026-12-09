@@ -25,10 +25,11 @@ class ReportTest(unittest.TestCase):
         self.directory = Path(self.temp.name)
         self.env = patch.dict(os.environ, {"GITHUB_SHA": "abc123", "GITHUB_RUN_ID": "42",
                               "GITHUB_REPOSITORY": "example/plugin", "GITHUB_SERVER_URL": "https://github.com",
-                              "GITHUB_STEP_SUMMARY": str(self.directory / "step-summary.md")})
+                              "GITHUB_STEP_SUMMARY": str(self.directory / "step-summary.md"),
+                              "CI_EXPECTED_WORDPRESS": "7.2-RC4"})
         self.env.start()
         self.addCleanup(self.env.stop)
-        self.needs = {key: {"result": "success"} for key in ("quality", "integration", "plugin-check")}
+        self.needs = {key: {"result": "success"} for key in ("quality", "integration", "plugin-check", "resolve")}
 
     def debug_fixture(self):
         path = self.directory / "wordpress-debug.log"
@@ -48,9 +49,10 @@ class ReportTest(unittest.TestCase):
             REPORT.write_json(self.directory / "collected/plugin/result.json",
                               dict(base, kind="plugin-check", checks={"plugin_check": "success"}))
         for number, matrix in enumerate(REPORT.MATRICES[profile]):
+            installed_wp = "7.1.5" if matrix[0] == "latest" else ("7.2-RC4" if matrix[0] == "prerelease" else matrix[0])
             report = dict(base, kind="integration", matrix=matrix,
                           checks={key: "success" for key in ("install", "platform", "tests")},
-                          versions={"wordpress": "7.1.5" if matrix[0] == "latest" else matrix[0], "php": matrix[1] + ".1"},
+                          versions={"wordpress": installed_wp, "php": matrix[1] + ".1"},
                           debug={"log": "wordpress-debug.log", "bytes": 60, "sha256": "a" * 64,
                                  "probe_lines": 1, "unreviewed_lines": 0},
                           tests={"tests": 3, "passed": 2, "failures": 0, "errors": 0, "skipped": 1, "assertions": 7})
@@ -164,18 +166,33 @@ class ReportTest(unittest.TestCase):
 
     def test_prerelease_summary_has_its_own_matrix_and_scope(self):
         self.fixture("prerelease")
-        self.needs = {"integration": {"result": "success"}}
+        self.needs = {"resolve": {"result": "success"}, "integration": {"result": "success"}}
         code, data, text = self.summarize("prerelease")
         self.assertEqual(0, code)
         self.assertEqual("prerelease", data["profile"])
         self.assertEqual(4, data["environments_reported"])
         self.assertEqual(8, data["totals"]["passed"])
         self.assertIn("4/4 environments", text)
-        self.assertIn("7.2-RC3 / 8.6 / single", text)
+        self.assertIn("Resolved pre-release target: **7.2-RC4**", text)
+        self.assertIn("prerelease / 8.6 / single | 7.2-RC4", text)
         self.assertIn("pre-release compatibility only", text)
         self.assertIn("**prerelease-report**", text)
         self.assertNotIn("Official WordPress Plugin Check | ✅", text)
         self.assertNotIn("Missing report", text)
+
+    def test_prerelease_nightly_target_accepts_alpha_builds_and_rejects_stable(self):
+        self.fixture("prerelease")
+        for number in range(len(REPORT.MATRICES["prerelease"])):
+            self.alter(f"integration-{number}", lambda data: data["versions"].update(wordpress="7.3-alpha-61234"))
+        with patch.dict(os.environ, {"CI_EXPECTED_WORDPRESS": "nightly"}):
+            code, _, text = self.summarize("prerelease")
+        self.assertEqual(0, code)
+        self.assertIn("Resolved pre-release target: **nightly**", text)
+        self.alter("integration-0", lambda data: data["versions"].update(wordpress="7.2"))
+        with patch.dict(os.environ, {"CI_EXPECTED_WORDPRESS": "nightly"}):
+            code, _, text = self.summarize("prerelease")
+        self.assertEqual(1, code)
+        self.assertIn("Installed versions do not match", text)
 
     def test_missing_prerelease_environment_fails_with_partial_evidence(self):
         self.fixture("prerelease")
@@ -184,7 +201,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertEqual(3, data["environments_reported"])
         self.assertIn("3/4 environments", text)
-        self.assertIn("Missing report: ('7.2-RC3', '8.6', 'single')", text)
+        self.assertIn("Missing report: ('prerelease', '8.6', 'single')", text)
 
     def test_wrong_profile_is_rejected_even_with_matching_run_identity(self):
         self.fixture("prerelease")
@@ -214,24 +231,28 @@ class ReportTest(unittest.TestCase):
                 self.assertIn("Installed versions do not match", text)
 
     def test_failed_prerelease_github_job_is_not_a_pass(self):
-        self.fixture("prerelease")
-        self.needs = {"integration": {"result": "failure"}}
-        code, _, text = self.summarize("prerelease")
-        self.assertEqual(1, code)
-        self.assertIn("GitHub job integration: failure", text)
+        for failed_job in ("resolve", "integration"):
+            with self.subTest(failed_job=failed_job):
+                self.fixture("prerelease")
+                self.needs = {"resolve": {"result": "success"}, "integration": {"result": "success"}}
+                self.needs[failed_job]["result"] = "failure"
+                code, _, text = self.summarize("prerelease")
+                self.assertEqual(1, code)
+                self.assertIn(f"GitHub job {failed_job}: failure", text)
 
     def test_record_keeps_prerelease_profile_and_installed_versions(self):
         self.debug_fixture()
-        (self.directory / "wordpress-version.txt").write_text("7.2-RC3\n", encoding="utf-8")
+        (self.directory / "wordpress-version.txt").write_text("7.2-RC4\n", encoding="utf-8")
         (self.directory / "php-version.txt").write_text("8.6.0", encoding="utf-8")
         (self.directory / "junit.xml").write_text('<testsuite><testcase assertions="1"/></testsuite>', encoding="utf-8")
         with patch.dict(os.environ, {"CI_STEPS": json.dumps({key: {"outcome": "success"}
                                     for key in ("install", "platform", "tests")}), "CI_JOB_STATUS": "success",
-                                    "CI_WORDPRESS": "7.2-RC3", "CI_PHP": "8.6", "CI_MODE": "single"}):
+                                    "CI_WORDPRESS": "prerelease", "CI_PHP": "8.6", "CI_MODE": "single"}):
             REPORT.record("integration", self.directory, "prerelease")
         result = REPORT.load_json(self.directory / "result.json")
         self.assertEqual("prerelease", result["profile"])
-        self.assertEqual({"wordpress": "7.2-RC3", "php": "8.6.0"}, result["versions"])
+        self.assertEqual(["prerelease", "8.6", "single"], result["matrix"])
+        self.assertEqual({"wordpress": "7.2-RC4", "php": "8.6.0"}, result["versions"])
         self.assertFalse(result["report_errors"])
         self.assertEqual(0, result["debug"]["unreviewed_lines"])
 

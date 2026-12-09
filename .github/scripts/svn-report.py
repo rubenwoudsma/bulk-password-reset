@@ -142,9 +142,9 @@ def create_report(workspace, working_copy):
         lines += ["Both saved SVN secrets are required by the deployment action, but this preview uses public SVN reads. "
                   "It does not verify the password or commit permissions.", "",
                   "A manual preview never creates a Git tag or commits to SVN. The live upload still requires a numeric Git tag, "
-                  "all CI checks, and WPORG_DEPLOY_ENABLED=true. Keep that gate false while reviewing the original closure notice.", ""]
-    lines += ["An SVN upload and reopening the WordPress.org listing are separate steps. "
-              "The Plugins team has requested an upload while the plugin is closed; only that team can approve reopening.", "",
+                  "all CI checks, and WPORG_DEPLOY_ENABLED=true. Keep that gate false between authorized releases.", ""]
+    lines += ["An SVN upload distributes the release on WordPress.org; restore WPORG_DEPLOY_ENABLED=false immediately after "
+              "an authorized upload and verify the public files and update offer.", "",
               "Download **wordpress-org-svn-report** from this run's Artifacts section for the ZIP, "
               "file hashes, SVN changes/patch, status and revision evidence. Retention: 14 days."]
     if report["problems"]:
