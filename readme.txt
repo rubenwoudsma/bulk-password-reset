@@ -2,7 +2,7 @@
 Contributors: rubenw
 Tags: password reset, reset password, users, user role, bulk
 Requires at least: 6.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
 Stable tag: 2.1.0
 License: GPLv2 or later
