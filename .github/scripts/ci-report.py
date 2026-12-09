@@ -36,12 +36,14 @@ MATRIX = [
 MATRICES = {
     "stable": MATRIX,
     "prerelease": [
-        ("7.2-RC3", "8.2", "single"),
-        ("7.2-RC3", "8.4", "single"),
-        ("7.2-RC3", "8.6", "single"),
-        ("7.2-RC3", "8.4", "multisite"),
+        ("prerelease", "8.2", "single"),
+        ("prerelease", "8.4", "single"),
+        ("prerelease", "8.6", "single"),
+        ("prerelease", "8.4", "multisite"),
     ],
 }
+PRERELEASE_TAG_RE = re.compile(r"^\d+\.\d+(?:\.\d+)?-(?:beta|RC)\d+$")
+NIGHTLY_VERSION_RE = re.compile(r"^\d+\.\d+(?:\.\d+)?-(?:alpha|beta\d*|RC\d*)(?:-\d+)?$")
 STATUSES = {"success", "failure", "cancelled", "skipped"}
 
 
@@ -170,11 +172,28 @@ def status(value):
             "skipped": "⚪ Skipped", "not run": "⚪ Not run"}.get(value, "⚠️ Not reported")
 
 
+def valid_wordpress_version(requested, installed, expected_prerelease=""):
+    if not isinstance(installed, str) or not installed:
+        return False
+    if requested == "latest":
+        return bool(re.fullmatch(r"\d+\.\d+(?:\.\d+)?", installed))
+    if requested == "prerelease":
+        if expected_prerelease == "nightly":
+            return bool(NIGHTLY_VERSION_RE.fullmatch(installed))
+        if PRERELEASE_TAG_RE.fullmatch(expected_prerelease):
+            return installed == expected_prerelease
+        return False
+    return installed == requested
+
+
 def summarize(directory, needs, profile="stable"):
     matrix_entries = MATRICES[profile]
     stable = profile == "stable"
     kinds = {"quality", "integration", "plugin-check"} if stable else {"integration"}
+    expected_prerelease = os.environ.get("CI_EXPECTED_WORDPRESS", "").strip() if not stable else ""
     records, problems = {}, []
+    if not stable and expected_prerelease != "nightly" and not PRERELEASE_TAG_RE.fullmatch(expected_prerelease):
+        problems.append("Missing or invalid resolved pre-release WordPress target")
     for path in sorted((directory / "collected").rglob("result.json")):
         try:
             report = load_json(path)
@@ -197,7 +216,8 @@ def summarize(directory, needs, profile="stable"):
             problems.append(f"Missing report: {key}")
         elif records[key]["status"] != "success":
             problems.append(f"Check did not succeed: {key}")
-    for key in kinds:
+    checked_jobs = kinds if stable else ("resolve", "integration")
+    for key in checked_jobs:
         if needs.get(key, {}).get("result") != "success":
             problems.append(f"GitHub job {key}: {needs.get(key, {}).get('result', 'not reported')}")
     quality, plugin = records.get("quality", {}), records.get("plugin-check", {})
@@ -229,10 +249,8 @@ def summarize(directory, needs, profile="stable"):
             problems.append(f"Installed versions not recorded: {matrix}")
         else:
             wordpress, php = versions["wordpress"], versions["php"]
-            if (not isinstance(wordpress, str) or not isinstance(php, str)
-                    or not php.startswith(matrix[1] + ".")
-                    or (matrix[0] == "latest" and not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", wordpress))
-                    or (matrix[0] != "latest" and wordpress != matrix[0])):
+            if (not isinstance(php, str) or not php.startswith(matrix[1] + ".")
+                    or not valid_wordpress_version(matrix[0], wordpress, expected_prerelease)):
                 problems.append(f"Installed versions do not match the requested environment: {matrix}")
         environment = f"{cell(matrix[0])} / {cell(matrix[1])} / {cell(matrix[2])}"
         debug = report.get("debug", {})
@@ -253,9 +271,11 @@ def summarize(directory, needs, profile="stable"):
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     run_url = f"{server}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
     title = "test and security overview" if stable else "pre-release compatibility overview"
+    target_note = ([] if stable else [f"Resolved pre-release target: **{cell(expected_prerelease or 'Unavailable')}**", ""])
     lines = [f"# Bulk Password Reset — {title}", "",
              "**✅ All checks passed.**" if success else "**❌ Checks failed or results are incomplete. See the details below.**", "",
              f"Revision: `{cell(os.environ.get('GITHUB_SHA', ''))}` · [Open run and job logs]({run_url})", "",
+             *target_note,
              "## Test environments", "", "Database: MySQL 8.0. Versions below are recorded from each installed environment.", "",
              "| Requested WordPress / PHP / mode | Installed WordPress | Installed PHP | Result | Passed | Failures | Errors | Skipped | Assertions |",
              "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |", *rows, "",
