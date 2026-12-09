@@ -16,6 +16,9 @@
 .bpr-navigation { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 24px; }
 .bpr-navigation a { padding: 10px 16px; border-radius: 7px; font-size: 14px; font-weight: 600; }
 .bpr-navigation a[aria-current="page"] { background: #e2edf4; color: #14334b; text-decoration: none; }
+.bpr-req-clear-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bpr-req-confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.bpr-req-pagination { margin: 18px 0 0; }
 .bpr-email-form { display: grid; justify-items: start; gap: 18px; }
 .bpr-email-form fieldset { display: grid; gap: 12px; }
 .bpr-email-form legend, .bpr-email-form > div > label { display: block; margin: 0 0 10px; font-weight: 600; }
