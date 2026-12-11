@@ -8,15 +8,21 @@ Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Bulk reset WordPress user passwords by role or selection. Preview first, send secure reset links, or invalidate passwords. Always free.
+Reset WordPress passwords in bulk by role or user. Preview recipients, email reset links, or invalidate passwords and sessions. Free.
 
 == Description ==
 
-Bulk Password Reset lets WordPress administrators reset passwords for multiple users at once. Select one or more user roles, including custom roles, or choose individual users on the Users screen. Review the preview and confirm before any emails are sent or passwords are changed.
+With Bulk Password Reset, you can reset WordPress user passwords in bulk by role or by selecting individual users. Preview the recipients before sending reset links or changing passwords, then follow progress in the WordPress dashboard.
 
-Send secure WordPress password-reset links so users can choose their own passwords. When existing passwords must stop working immediately, choose immediate invalidation to replace eligible users' passwords, end their browser sessions and email reset links.
+Send reset links when users can keep their existing passwords until they choose new ones. Use immediate invalidation when eligible users' passwords and browser sessions need to stop working now.
 
-Every feature is free, with no paid edition or total user limit. Larger resets run in batches of up to 20 users per request; you choose when to continue. Your own account and privileged accounts are always protected. No account registration, telemetry or third-party service is required.
+Every feature is free, with no paid edition or total user limit. Your own account and privileged accounts are protected. No separate registration, telemetry or third-party service is required.
+
+= When to use Bulk Password Reset =
+
+* **After an account import or site migration.** Send links to the users who need to choose a new password.
+* **When you suspect password exposure.** Test outgoing mail, then invalidate the affected users' passwords and browser sessions if access must stop immediately.
+* **For a targeted reset on a membership or training site.** Choose the affected roles or users and use the results to see which accounts need follow-up.
 
 = Two reset modes =
 
@@ -78,13 +84,13 @@ Requires WordPress 6.8 or newer and PHP 8.2 or newer.
 
 No. All features are free. The 20-candidate batch size bounds each request; it does not limit the total number of users in a job.
 
-= Can I perform a mass password reset by user role? =
+= Can I reset WordPress passwords by role or for selected users? =
 
 Yes. Select one or more roles, including custom roles, under Users > Bulk Password Reset, or select individual users on the Users screen and choose Preview password reset. Review the preview, choose a reset mode and confirm before processing. Your own account, administrators and other privileged accounts are excluded.
 
-= Can I force users to choose a new password? =
+= What happens when I invalidate passwords immediately? =
 
-Sending reset links leaves existing passwords working. Choose immediate invalidation when eligible users' existing passwords and browser sessions must stop working immediately. The plugin emails a link so each user can choose a new password. Verify outgoing mail first: invalidation still changes a password if sending the email fails. Application passwords and external identity-provider sessions are not revoked.
+Sending reset links leaves existing passwords working. Choose immediate invalidation when eligible users' existing passwords and browser sessions must stop working immediately. The plugin emails a link so each user can choose a new password. Verify outgoing mail first. Invalidation still changes a password if sending the email fails. Application passwords and external identity-provider sessions are not revoked.
 
 = Can I choose one shared password for everybody? =
 
