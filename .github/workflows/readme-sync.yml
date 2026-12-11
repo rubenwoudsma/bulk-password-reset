@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   sync:
-    if: github.repository == 'rubenwoudsma/bulk-password-reset' && github.ref == 'refs/heads/master'
+    if: github.repository == 'rubenwoudsma/bulk-password-reset' && github.ref == 'refs/heads/maintenance/readme-only-svn-2.1.0'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: wordpress-org
@@ -25,6 +25,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install Subversion
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes subversion
       - name: Sync only an existing matching stable release
         env:
           DRY_RUN: ${{ inputs.dry_run }}
