@@ -97,6 +97,7 @@ jobs:
           - { php: '8.3', wordpress: latest, mode: single }
           - { php: '8.4', wordpress: latest, mode: single }
           - { php: '8.5', wordpress: latest, mode: single }
+          - { php: '8.6', wordpress: latest, mode: single }
           - { php: '8.4', wordpress: latest, mode: multisite }
     services:
       mysql:

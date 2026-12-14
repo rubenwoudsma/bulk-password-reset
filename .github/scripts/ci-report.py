@@ -31,6 +31,7 @@ MATRIX = [
     ("latest", "8.3", "single"),
     ("latest", "8.4", "single"),
     ("latest", "8.5", "single"),
+    ("latest", "8.6", "single"),
     ("latest", "8.4", "multisite"),
 ]
 MATRICES = {

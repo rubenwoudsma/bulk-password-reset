@@ -44,7 +44,7 @@ The test suite intercepts WordPress mail in memory. Its fixtures use `.test` add
 
 Both CI matrices explicitly set `WP_DEBUG=true`, `WP_DEBUG_DISPLAY=false` and an absolute `WP_DEBUG_LOG` outside the WordPress installation and packaged plugin, in the environment's `reports/` directory. The PHPUnit bootstrap records the actual PHP/WordPress logging settings and writes one probe. The collector requires that proof, preserves the raw log/settings and fails on missing capture or any other nonempty log line; it does not suppress core, dependency or fixture warnings. Review unexpected lines before changing any classification. PHPUnit separately reports diagnostics intercepted by its error handler and fails on warnings, notices and deprecations. This only configures disposable CI sites, not installed plugins or production logging.
 
-CI installs WordPress with MySQL 8.0. The matrix covers minimum WordPress 6.8/PHP 8.2, latest WordPress on PHP 8.2–8.5, and latest WordPress multisite on PHP 8.4. Inspect each run's generated report for what actually ran; a workflow definition alone is not a completed GitHub run. [Verification and reports](docs/VERIFICATION.md) describes the evidence and manual acceptance process without requiring a new document per release.
+CI installs WordPress with MySQL 8.0. The matrix covers minimum WordPress 6.8/PHP 8.2, latest WordPress on PHP 8.2–8.6, and latest WordPress multisite on PHP 8.4. Inspect each run's generated report for what actually ran; a workflow definition alone is not a completed GitHub run. [Verification and reports](docs/VERIFICATION.md) describes the evidence and manual acceptance process without requiring a new document per release.
 
 ## WordPress pre-release testing
 
@@ -58,7 +58,7 @@ Use only a disposable localhost site for manual RC testing. For example, on an e
 
 ## GitHub Actions results overview
 
-Open a **Quality and security** run in GitHub Actions and select **Summary**. The **CI results overview** job publishes one overview after the other jobs finish, including failed runs where reporting can still execute. It lists the six test environments, installed WordPress/PHP versions, passed/failed/error/skipped test executions, assertions, coding standards, PHP compatibility, dependency audit, release metadata, and official Plugin Check result. Totals count executions across the matrix, rather than unique tests.
+Open a **Quality and security** run in GitHub Actions and select **Summary**. The **CI results overview** job publishes one overview after the other jobs finish, including failed runs where reporting can still execute. It lists the seven test environments, installed WordPress/PHP versions, passed/failed/error/skipped test executions, assertions, coding standards, PHP compatibility, dependency audit, release metadata, and official Plugin Check result. Totals count executions across the matrix, rather than unique tests.
 
 Download **ci-report** from the run's **Artifacts** section for `overview.md`, `overview.json`, the per-environment PHPUnit JUnit XML, Composer audit JSON, and available Plugin Check output. The overview links to the installable **plugin-package** artifact and records its ZIP checksum. Artifacts require GitHub sign-in and expire after 14 days. A generated package does not imply that checks passed or that WordPress.org approved or published it.
 
