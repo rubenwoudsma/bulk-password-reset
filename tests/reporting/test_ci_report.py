@@ -74,8 +74,8 @@ class ReportTest(unittest.TestCase):
         code, data, text = self.summarize()
         self.assertEqual(0, code)
         self.assertTrue(data["success"])
-        self.assertEqual({"tests": 18, "passed": 12, "failures": 0, "errors": 0, "skipped": 6, "assertions": 42}, data["totals"])
-        self.assertIn("6/6 environments", text)
+        self.assertEqual({"tests": 21, "passed": 14, "failures": 0, "errors": 0, "skipped": 7, "assertions": 49}, data["totals"])
+        self.assertIn("7/7 environments", text)
         self.assertIn("artifacts/7", text)
         self.assertIn("## WordPress debug logs", text)
         self.assertIn("wordpress-debug.log", text)
@@ -94,8 +94,8 @@ class ReportTest(unittest.TestCase):
         (self.directory / "collected/integration-0/result.json").unlink()
         code, data, text = self.summarize()
         self.assertEqual(1, code)
-        self.assertEqual(5, data["environments_reported"])
-        self.assertIn("5/6 environments", text)
+        self.assertEqual(6, data["environments_reported"])
+        self.assertIn("6/7 environments", text)
         self.assertIn("Missing report", text)
         self.assertIn("Not reported", text)
 
@@ -110,7 +110,7 @@ class ReportTest(unittest.TestCase):
         self.alter("integration-0", fail)
         code, data, text = self.summarize()
         self.assertEqual(1, code)
-        self.assertEqual(5, data["environments_reported"])
+        self.assertEqual(6, data["environments_reported"])
         self.assertIn("JUnit results unavailable", text)
         self.assertIn("Installed versions not recorded", text)
 
@@ -142,7 +142,7 @@ class ReportTest(unittest.TestCase):
         self.alter("integration-1", lambda data: data.update(sha="different-commit"))
         code, data, text = self.summarize()
         self.assertEqual(1, code)
-        self.assertEqual(5, data["environments_reported"])
+        self.assertEqual(6, data["environments_reported"])
         self.assertIn("Duplicate or unexpected report", text)
         self.assertIn("Invalid report identity", text)
 
@@ -151,8 +151,8 @@ class ReportTest(unittest.TestCase):
         self.alter("integration-0", lambda data: data["tests"].update(passed=200))
         code, data, _ = self.summarize()
         self.assertEqual(1, code)
-        self.assertEqual(5, data["environments_reported"])
-        self.assertEqual(10, data["totals"]["passed"])
+        self.assertEqual(6, data["environments_reported"])
+        self.assertEqual(12, data["totals"]["passed"])
 
     def test_report_values_are_text_and_package_link_is_validated(self):
         self.fixture()

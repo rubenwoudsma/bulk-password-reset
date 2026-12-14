@@ -6,7 +6,7 @@ Verification runs throughout development and before publication. This guide desc
 
 Open a [Quality and security](https://github.com/rubenwoudsma/bulk-password-reset/actions/workflows/ci.yml) or [Release plugin](https://github.com/rubenwoudsma/bulk-password-reset/actions/workflows/release.yml) run and select **Summary**. The **CI results overview** job combines fresh results for that run's source commit:
 
-- Six real WordPress/MySQL environments, with installed WordPress/PHP versions, passed/failed/error/skipped executions and assertions. Totals count the suite's repeated executions across environments.
+- Seven real WordPress/MySQL environments, with installed WordPress/PHP versions, passed/failed/error/skipped executions and assertions. Totals count the suite's repeated executions across environments.
 - PHP syntax, WordPress Coding Standards, PHP compatibility, release metadata, package validation and reporting-tool regression tests.
 - Locked development-dependency audit and the official WordPress Plugin Check result. These complement security review; they do not establish the absence of vulnerabilities.
 - The installable package name, checksum and artifact link. Missing reports or failed jobs are not silently counted as a pass.
