@@ -226,7 +226,7 @@ final class SecurityTest extends TestCase
 
     public static function resetModes(): array
     {
-        return [['link'], ['invalidate']];
+        return [['link'], ['require'], ['invalidate']];
     }
 
     #[DataProvider('resetModes')]
@@ -247,8 +247,8 @@ final class SecurityTest extends TestCase
         parse_str(parse_url($url, PHP_URL_QUERY), $query);
         self::assertSame($raw, $query);
         self::assertSame(network_site_url('wp-login.php', 'login'), strtok($url, '?'));
-        self::assertSame($mode === 'link', $before === get_userdata($id)->user_pass);
-        self::assertSame($mode === 'link', $sessions->verify($token));
+        self::assertSame($mode !== 'invalidate', $before === get_userdata($id)->user_pass);
+        self::assertSame($mode !== 'invalidate', $sessions->verify($token));
 
         $user = check_password_reset_key($query['key'], $query['login']);
         self::assertInstanceOf(WP_User::class, $user);

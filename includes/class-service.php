@@ -12,6 +12,8 @@ defined( 'ABSPATH' ) || exit;
 /** Handles selection and a single reset without accepting request data. */
 final class Service {
 
+	const MODES = array( 'link', 'require', 'invalidate' );
+
 	/**
 	 * Whether the operator may use the plugin on this site.
 	 *
@@ -175,20 +177,22 @@ final class Service {
 	/**
 	 * Reset one eligible account; never return or store credentials or keys.
 	 * A failed email in invalidate mode cannot undo the password change.
+	 * In require mode, mail must succeed before a pending requirement is stored.
 	 *
 	 * @param int        $id Account ID.
-	 * @param string     $mode Either link or invalidate.
+	 * @param string     $mode One of link, require or invalidate.
 	 * @param string     $note Plain-text administrator note.
 	 * @param array|null $email_settings Confirmed preferences, or current settings.
+	 * @param string     $job_id Originating job UUID when invoked from a bulk job.
 	 * @return array Status and whether credentials were invalidated.
 	 */
-	public function reset_user( $id, $mode, $note = '', $email_settings = null ) {
+	public function reset_user( $id, $mode, $note = '', $email_settings = null, $job_id = '' ) {
 		$result = array(
 			'status'      => 'skipped',
 			'invalidated' => false,
 		);
 		$user   = get_user_by( 'id', $id );
-		if ( ! in_array( $mode, array( 'link', 'invalidate' ), true ) || ! $user || ! $this->can_target( $user ) ) {
+		if ( ! in_array( $mode, self::MODES, true ) || ! $user || ! $this->can_target( $user ) ) {
 			return $result;
 		}
 		$allowed = wp_is_password_reset_allowed_for_user( $user );
@@ -220,10 +224,21 @@ final class Service {
 				return $result;
 			}
 			// Keep login away from the end so automatic links retain a trailing period.
-			$url              = network_site_url( 'wp-login.php?login=' . rawurlencode( $user->user_login ) . '&key=' . rawurlencode( $key ) . '&action=rp', 'login' );
-			$message          = Email::message( $user->user_login, $mode, $note, $url, Email_Settings::snapshot( $email_settings ) );
-			$sent             = Email::send( $user->user_email, $message );
-			$result['status'] = $sent ? 'sent' : 'failed';
+			$url     = network_site_url( 'wp-login.php?login=' . rawurlencode( $user->user_login ) . '&key=' . rawurlencode( $key ) . '&action=rp', 'login' );
+			$message = Email::message( $user->user_login, $mode, $note, $url, Email_Settings::snapshot( $email_settings ) );
+			$sent    = Email::send( $user->user_email, $message );
+			if ( ! $sent ) {
+				$result['status'] = 'failed';
+				return $result;
+			}
+			if ( 'require' === $mode ) {
+				$recorded = ( new Requirements( $this ) )->require_for_user( $user->ID, $job_id );
+				if ( is_wp_error( $recorded ) ) {
+					$result['status'] = 'failed';
+					return $result;
+				}
+			}
+			$result['status'] = 'sent';
 			return $result;
 		} finally {
 			if ( $switched ) {

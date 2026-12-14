@@ -72,6 +72,7 @@ final class Email_View {
 			<?php
 			foreach ( array(
 				'link'       => __( 'Send reset links', 'bulk-password-reset' ),
+				'require'    => __( 'Require change before next sign-in', 'bulk-password-reset' ),
 				'invalidate' => __( 'Invalidate immediately', 'bulk-password-reset' ),
 			) as $mode => $label ) :
 				?>
@@ -96,7 +97,7 @@ final class Email_View {
 				<?php wp_nonce_field( 'bpr_email_test' ); ?>
 				<p><strong><?php esc_html_e( 'Test recipient:', 'bulk-password-reset' ); ?></strong> <?php echo esc_html( wp_get_current_user()->user_email ); ?></p>
 				<label for="bpr-email-example-mode"><?php esc_html_e( 'Example reset mode', 'bulk-password-reset' ); ?></label>
-				<select id="bpr-email-example-mode" name="example_mode"><option value="link"><?php esc_html_e( 'Send reset links', 'bulk-password-reset' ); ?></option><option value="invalidate"><?php esc_html_e( 'Invalidate immediately', 'bulk-password-reset' ); ?></option></select>
+				<select id="bpr-email-example-mode" name="example_mode"><option value="link"><?php esc_html_e( 'Send reset links', 'bulk-password-reset' ); ?></option><option value="require"><?php esc_html_e( 'Require change before next sign-in', 'bulk-password-reset' ); ?></option><option value="invalidate"><?php esc_html_e( 'Invalidate immediately', 'bulk-password-reset' ); ?></option></select>
 				<?php submit_button( __( 'Send test email to my profile address', 'bulk-password-reset' ), 'secondary', 'submit', false ); ?>
 			</form>
 			<p class="bpr-help"><?php esc_html_e( 'Your existing WordPress mail provider is used. HTML includes a plain-text alternative with the standard PHPMailer transport; API mail providers control their own alternatives. Acceptance for sending does not guarantee delivery. Check your inbox and spam folder.', 'bulk-password-reset' ); ?></p>

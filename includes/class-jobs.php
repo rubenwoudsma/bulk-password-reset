@@ -106,7 +106,7 @@ final class Jobs {
 				if ( $old && $old['expires'] > time() && in_array( $old['status'], array( 'ready', 'running' ), true ) ) {
 					return new \WP_Error( 'active', __( 'Finish or cancel the current reset before starting another.', 'bulk-password-reset' ) );
 				}
-				if ( ! in_array( $mode, array( 'link', 'invalidate' ), true ) || strlen( $note ) > 4000 ) {
+				if ( ! in_array( $mode, Service::MODES, true ) || strlen( $note ) > 4000 ) {
 					return new \WP_Error( 'settings', __( 'Choose a valid mode and keep the note under 4,000 bytes.', 'bulk-password-reset' ) );
 				}
 				$selection = $this->service->selection( $roles, $ids );
@@ -134,6 +134,7 @@ final class Jobs {
 					'skipped'       => 0,
 					'uncertain'     => 0,
 					'uncertain_ids' => array(),
+					'required'      => 0,
 					'invalidated'   => 0,
 				);
 				return $this->save( $job ) ? $job : $this->storage_error();
@@ -174,7 +175,8 @@ final class Jobs {
 				if ( 'ready' === $job['status'] && ! $confirmed ) {
 					return new \WP_Error( 'confirmation', __( 'Confirm the preview before starting the reset.', 'bulk-password-reset' ) );
 				}
-				$job['status'] = 'running';
+				$job['status']   = 'running';
+				$job['required'] = isset( $job['required'] ) ? (int) $job['required'] : 0;
 				if ( $job['in_flight'] ) {
 					++$job['uncertain'];
 					if ( count( $job['uncertain_ids'] ) < 100 ) {
@@ -197,10 +199,13 @@ final class Jobs {
 					}
 					// Existing pre-feature jobs retain their original plain-text format.
 					$email  = isset( $job['email'] ) ? $job['email'] : Email_Settings::defaults();
-					$result = $this->service->reset_user( $user->ID, $job['mode'], $job['note'], $email );
+					$result = $this->service->reset_user( $user->ID, $job['mode'], $job['note'], $email, $job['id'] );
 					++$job[ $result['status'] ];
 					if ( 'failed' === $result['status'] && count( $job['failed_ids'] ) < 100 ) {
 						$job['failed_ids'][] = $user->ID;
+					}
+					if ( 'require' === $job['mode'] && 'sent' === $result['status'] ) {
+						++$job['required'];
 					}
 					if ( $result['invalidated'] ) {
 						++$job['invalidated'];

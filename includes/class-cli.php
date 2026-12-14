@@ -91,7 +91,7 @@ final class Cli {
 					array(
 						'type'        => 'assoc',
 						'name'        => 'mode',
-						'description' => 'Reset mode to describe: link or invalidate.',
+						'description' => 'Reset mode to describe: link, require or invalidate.',
 						'optional'    => true,
 					),
 					array(
@@ -124,7 +124,7 @@ final class Cli {
 					array(
 						'type'        => 'assoc',
 						'name'        => 'mode',
-						'description' => 'Required reset mode: link or invalidate.',
+						'description' => 'Required reset mode: link, require or invalidate.',
 						'optional'    => true,
 					),
 					array(
@@ -244,8 +244,8 @@ final class Cli {
 		$this->require_operator();
 
 		$mode = isset( $assoc_args['mode'] ) ? $assoc_args['mode'] : 'link';
-		if ( ! is_string( $mode ) || ! in_array( $mode, array( 'link', 'invalidate' ), true ) ) {
-			$this->fail( __( 'Choose a valid reset mode: link or invalidate.', 'bulk-password-reset' ), self::EXIT_ERROR );
+		if ( ! is_string( $mode ) || ! in_array( $mode, Service::MODES, true ) ) {
+			$this->fail( __( 'Choose a valid reset mode: link, require, or invalidate.', 'bulk-password-reset' ), self::EXIT_ERROR );
 			return;
 		}
 		$parsed  = $this->parse_selectors( $assoc_args );
@@ -289,11 +289,13 @@ final class Cli {
 				$payload['operator_id']
 			)
 		);
-		$this->line(
-			'invalidate' === $mode
-				? __( 'Mode: invalidate — stop current passwords and browser sessions, then email reset links.', 'bulk-password-reset' )
-				: __( 'Mode: link — email reset links while keeping existing passwords and sessions valid.', 'bulk-password-reset' )
-		);
+		$mode_line = __( 'Mode: link — email reset links while keeping existing passwords and sessions valid.', 'bulk-password-reset' );
+		if ( 'invalidate' === $mode ) {
+			$mode_line = __( 'Mode: invalidate — stop current passwords and browser sessions, then email reset links.', 'bulk-password-reset' );
+		} elseif ( 'require' === $mode ) {
+			$mode_line = __( 'Mode: require — email reset links and require a password change before the next password sign-in.', 'bulk-password-reset' );
+		}
+		$this->line( $mode_line );
 		$this->line(
 			'html' === $payload['email_format']
 				? __( 'Email format: HTML with plain-text alternative (when using standard PHPMailer).', 'bulk-password-reset' )
@@ -331,8 +333,8 @@ final class Cli {
 		$this->require_operator();
 
 		$mode = isset( $assoc_args['mode'] ) ? $assoc_args['mode'] : '';
-		if ( ! is_string( $mode ) || ! in_array( $mode, array( 'link', 'invalidate' ), true ) ) {
-			$this->fail( __( 'Specify an explicit --mode=link or --mode=invalidate.', 'bulk-password-reset' ), self::EXIT_ERROR );
+		if ( ! is_string( $mode ) || ! in_array( $mode, Service::MODES, true ) ) {
+			$this->fail( __( 'Specify an explicit --mode=link, --mode=require, or --mode=invalidate.', 'bulk-password-reset' ), self::EXIT_ERROR );
 			return;
 		}
 		$note = isset( $assoc_args['note'] ) ? $assoc_args['note'] : '';
@@ -639,6 +641,7 @@ final class Cli {
 			'failed'        => (int) $job['failed'],
 			'skipped'       => (int) $job['skipped'],
 			'uncertain'     => $uncertain,
+			'required'      => isset( $job['required'] ) ? (int) $job['required'] : 0,
 			'invalidated'   => (int) $job['invalidated'],
 			'failed_ids'    => array_values( array_map( 'intval', $job['failed_ids'] ) ),
 			'uncertain_ids' => array_values( array_map( 'intval', $uncertain_ids ) ),
@@ -655,13 +658,14 @@ final class Cli {
 		$this->line( sprintf( 'Mode: %1$s | Email format: %2$s', $report['mode'], $report['email_format'] ) );
 		$this->line(
 			sprintf(
-				/* translators: 1: selected count, 2: sent count, 3: failed count, 4: skipped count, 5: uncertain count, 6: invalidated count. */
-				__( 'Counts — selected: %1$d, accepted: %2$d, failed: %3$d, skipped: %4$d, unknown: %5$d, invalidated: %6$d', 'bulk-password-reset' ),
+				/* translators: 1: selected count, 2: sent count, 3: failed count, 4: skipped count, 5: uncertain count, 6: required count, 7: invalidated count. */
+				__( 'Counts — selected: %1$d, accepted: %2$d, failed: %3$d, skipped: %4$d, unknown: %5$d, required: %6$d, invalidated: %7$d', 'bulk-password-reset' ),
 				$report['total'],
 				$report['sent'],
 				$report['failed'],
 				$report['skipped'],
 				$report['uncertain'],
+				$report['required'],
 				$report['invalidated']
 			)
 		);
@@ -796,6 +800,8 @@ final class Cli {
 		}
 		if ( 'invalidate' === $mode ) {
 			$this->warn( __( 'Immediate invalidation cannot be undone. If email fails, the password still changes. Verify your site can send mail before starting. Application passwords and external sign-in providers are not revoked.', 'bulk-password-reset' ) );
+		} elseif ( 'require' === $mode ) {
+			$this->warn( __( 'Require mode keeps current browser sessions active until sign-out or expiry, and adds a sign-in requirement only when WordPress accepts the reset email. Application passwords, passkeys and external sign-in providers are not blocked.', 'bulk-password-reset' ) );
 		}
 	}
 
