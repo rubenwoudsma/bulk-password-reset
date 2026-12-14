@@ -312,7 +312,12 @@ final class Admin {
 		if ( ! isset( $_POST['confirm_clear'] ) || '1' !== $_POST['confirm_clear'] ) {
 			$this->check_result( new \WP_Error( 'confirmation', __( 'Confirm before clearing a password-change requirement.', 'bulk-password-reset' ) ) );
 		}
-		$this->check_result( ( new Requirements( new Service() ) )->clear_by_operator( $user_id ) );
+		$expected_req_at = null;
+		if ( isset( $_POST['req_at'] ) && is_string( $_POST['req_at'] ) ) {
+			$raw_req_at      = sanitize_text_field( wp_unslash( $_POST['req_at'] ) );
+			$expected_req_at = ctype_digit( $raw_req_at ) ? absint( $raw_req_at ) : -1;
+		}
+		$this->check_result( ( new Requirements( new Service() ) )->clear_by_operator( $user_id, $expected_req_at ) );
 		wp_safe_redirect(
 			add_query_arg(
 				array(

@@ -226,6 +226,87 @@ final class RequirementsTest extends TestCase
         self::assertWPErrorCode('not_pending', $this->requirements->clear_by_operator($this->target));
     }
 
+    public function testPartialWriteFailuresAndCompetingTransitionsPreserveConsistentState(): void
+    {
+        $freshUser = $this->user('subscriber');
+
+        // 1. Forced _bpr_state_meta write failure when creating a requirement leaves no partial record.
+        $failMeta = static fn ($check, $objectId, $metaKey) => $metaKey === Requirements::META_DATA ? false : $check;
+        $this->filter('add_user_metadata', $failMeta, 10, 3);
+        $this->filter('update_user_metadata', $failMeta, 10, 3);
+
+        self::assertWPErrorCode('storage', $this->requirements->require_for_user($freshUser, 'job-meta-blocked'));
+        self::assertSame('none', Requirements::get($freshUser)['status']);
+        self::assertSame('', get_user_meta($freshUser, Requirements::META_STATE, true));
+        self::assertSame('', get_user_meta($freshUser, Requirements::META_DATA, true));
+
+        remove_filter('add_user_metadata', $failMeta, 10);
+        remove_filter('update_user_metadata', $failMeta, 10);
+
+        // Seed a known pending requirement.
+        $seeded = $this->requirements->require_for_user($this->target, 'job-initial');
+        self::assertIsArray($seeded);
+        self::assertSame('pending', $seeded['status']);
+
+        // 2. Forced _bpr_state_meta write failure during complete/clear never reports a transition with stale metadata.
+        $this->filter('add_user_metadata', $failMeta, 10, 3);
+        $this->filter('update_user_metadata', $failMeta, 10, 3);
+
+        self::assertFalse(Requirements::complete_for_user($this->target, 'recovery'));
+        self::assertFalse(Requirements::clear_by_system($this->target, 'invalidated', $this->admin));
+        self::assertWPErrorCode('storage', $this->requirements->clear_by_operator($this->target));
+        self::assertSame($seeded, Requirements::get($this->target));
+
+        remove_filter('add_user_metadata', $failMeta, 10);
+        remove_filter('update_user_metadata', $failMeta, 10);
+
+        // 3. Forced _bpr_state write failure rolls _bpr_state_meta back to the prior snapshot.
+        $failState = static fn ($check, $objectId, $metaKey) => $metaKey === Requirements::META_STATE ? false : $check;
+        $this->filter('add_user_metadata', $failState, 10, 3);
+        $this->filter('update_user_metadata', $failState, 10, 3);
+
+        self::assertWPErrorCode('storage', $this->requirements->require_for_user($freshUser, 'job-state-blocked'));
+        self::assertSame('none', Requirements::get($freshUser)['status']);
+        self::assertSame('', get_user_meta($freshUser, Requirements::META_DATA, true));
+
+        self::assertFalse(Requirements::complete_for_user($this->target, 'recovery'));
+        self::assertWPErrorCode('storage', $this->requirements->clear_by_operator($this->target));
+        self::assertSame($seeded, Requirements::get($this->target));
+        self::assertSame(0, get_user_meta($this->target, Requirements::META_DATA, true)['done_at'] ?? -1);
+        self::assertSame('', get_user_meta($this->target, Requirements::META_DATA, true)['done_via'] ?? 'corrupted');
+
+        remove_filter('add_user_metadata', $failState, 10);
+        remove_filter('update_user_metadata', $failState, 10);
+
+        // 4. Stale completion/clear based on an older pending record cannot overwrite a newer requirement.
+        update_user_meta($this->target, Requirements::META_DATA, array_merge($seeded, ['req_at' => 1700000100]));
+        $olderSnapshot = Requirements::get($this->target);
+        self::assertSame(1700000100, $olderSnapshot['req_at']);
+
+        $newer = $this->requirements->require_for_user($this->target, 'job-newer');
+        self::assertIsArray($newer);
+        self::assertGreaterThan($olderSnapshot['req_at'], $newer['req_at']);
+
+        self::assertFalse(Requirements::complete_for_user($this->target, 'recovery', $olderSnapshot['req_at']));
+        self::assertFalse(Requirements::complete_for_user($this->target, 'profile', null, 'job-initial'));
+        self::assertFalse(Requirements::clear_by_system($this->target, 'invalidated', $this->admin, $olderSnapshot['req_at']));
+        self::assertFalse(Requirements::clear_by_system($this->target, 'admin_password_change', $this->admin, null, 'job-initial'));
+        self::assertWPErrorCode('not_pending', $this->requirements->clear_by_operator($this->target, $olderSnapshot['req_at']));
+        self::assertWPErrorCode('not_pending', $this->requirements->clear_by_operator($this->target, null, 'job-initial'));
+
+        $admin = new Admin($this->jobs);
+        $_POST = [
+            'user_id' => (string) $this->target,
+            'req_at' => (string) $olderSnapshot['req_at'],
+            'confirm_clear' => '1',
+        ];
+        $_REQUEST['_wpnonce'] = wp_create_nonce('bpr_requirement_clear_' . $this->target);
+        $this->denied(fn () => $admin->requirement_clear(), 400);
+
+        self::assertSame($newer, Requirements::get($this->target));
+        self::assertTrue(Requirements::is_pending(get_userdata($this->target)));
+    }
+
     public function testPaginationAndAdminRequirementsViewHideNavWhenEmptyAndRenderSafelyWhenPopulated(): void
     {
         // Nav link stays hidden on sites with zero recorded requirements.

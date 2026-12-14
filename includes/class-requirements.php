@@ -139,9 +139,7 @@ final class Requirements {
 			'done_via' => '',
 			'actor_id' => 0,
 		);
-		update_user_meta( $user->ID, self::META_DATA, $meta );
-		update_user_meta( $user->ID, self::META_STATE, 'pending' );
-		if ( 'pending' !== get_user_meta( $user->ID, self::META_STATE, true ) ) {
+		if ( ! self::persist_transition( $user->ID, 'pending', $meta ) ) {
 			return new \WP_Error( 'storage', __( 'The password-change requirement could not be saved.', 'bulk-password-reset' ) );
 		}
 		return self::get( $user->ID );
@@ -151,11 +149,13 @@ final class Requirements {
 	 * Record user-completed recovery or self-service profile password change.
 	 * Never writes metadata for accounts without an active pending requirement.
 	 *
-	 * @param int    $user_id Account ID.
-	 * @param string $via Either recovery or profile.
+	 * @param int         $user_id Account ID.
+	 * @param string      $via Either recovery or profile.
+	 * @param int|null    $expected_req_at Optional required req_at from the pending record being completed.
+	 * @param string|null $expected_job_id Optional required job_id from the pending record being completed.
 	 * @return bool Whether a pending requirement transitioned to completed.
 	 */
-	public static function complete_for_user( $user_id, $via = 'recovery' ) {
+	public static function complete_for_user( $user_id, $via = 'recovery', $expected_req_at = null, $expected_job_id = null ) {
 		$id = absint( $user_id );
 		if ( $id < 1 || ! in_array( $via, array( 'recovery', 'profile' ), true ) ) {
 			return false;
@@ -164,25 +164,27 @@ final class Requirements {
 			return false;
 		}
 		$current             = self::get( $id );
+		$req_at_guard        = null !== $expected_req_at ? (int) $expected_req_at : $current['req_at'];
+		$job_id_guard        = null !== $expected_job_id ? (string) $expected_job_id : $current['job_id'];
 		$current['done_at']  = time();
 		$current['done_via'] = $via;
 		$current['actor_id'] = 0;
 		unset( $current['status'] );
-		update_user_meta( $id, self::META_DATA, $current );
-		update_user_meta( $id, self::META_STATE, 'completed' );
-		return 'completed' === get_user_meta( $id, self::META_STATE, true );
+		return self::persist_transition( $id, 'completed', $current, $req_at_guard, $job_id_guard );
 	}
 
 	/**
 	 * Clear a pending requirement when an operator or job replaces credentials.
 	 * Distinct from user-completed recovery so reports remain accurate.
 	 *
-	 * @param int    $user_id Account ID.
-	 * @param string $via Either invalidated or admin_password_change.
-	 * @param int    $actor_id Acting administrator user ID, when known.
+	 * @param int         $user_id Account ID.
+	 * @param string      $via Either invalidated or admin_password_change.
+	 * @param int         $actor_id Acting administrator user ID, when known.
+	 * @param int|null    $expected_req_at Optional required req_at from the pending record being cleared.
+	 * @param string|null $expected_job_id Optional required job_id from the pending record being cleared.
 	 * @return bool Whether a pending requirement transitioned to cleared.
 	 */
-	public static function clear_by_system( $user_id, $via, $actor_id = 0 ) {
+	public static function clear_by_system( $user_id, $via, $actor_id = 0, $expected_req_at = null, $expected_job_id = null ) {
 		$id = absint( $user_id );
 		if ( $id < 1 || ! in_array( $via, array( 'invalidated', 'admin_password_change' ), true ) ) {
 			return false;
@@ -191,22 +193,24 @@ final class Requirements {
 			return false;
 		}
 		$current             = self::get( $id );
+		$req_at_guard        = null !== $expected_req_at ? (int) $expected_req_at : $current['req_at'];
+		$job_id_guard        = null !== $expected_job_id ? (string) $expected_job_id : $current['job_id'];
 		$current['done_at']  = time();
 		$current['done_via'] = $via;
 		$current['actor_id'] = absint( $actor_id );
 		unset( $current['status'] );
-		update_user_meta( $id, self::META_DATA, $current );
-		update_user_meta( $id, self::META_STATE, 'cleared' );
-		return 'cleared' === get_user_meta( $id, self::META_STATE, true );
+		return self::persist_transition( $id, 'cleared', $current, $req_at_guard, $job_id_guard );
 	}
 
 	/**
 	 * Allow an authorized operator to clear a pending requirement without changing passwords.
 	 *
-	 * @param int $user_id Target account ID.
+	 * @param int         $user_id Target account ID.
+	 * @param int|null    $expected_req_at Optional required req_at from the rendered clear form.
+	 * @param string|null $expected_job_id Optional required job_id from the pending record being cleared.
 	 * @return array|\WP_Error Updated state record or error.
 	 */
-	public function clear_by_operator( $user_id ) {
+	public function clear_by_operator( $user_id, $expected_req_at = null, $expected_job_id = null ) {
 		if ( ! Service::can_manage() ) {
 			return new \WP_Error( 'forbidden', __( 'You cannot perform bulk password resets.', 'bulk-password-reset' ) );
 		}
@@ -217,14 +221,18 @@ final class Requirements {
 		if ( 'pending' !== get_user_meta( $user->ID, self::META_STATE, true ) ) {
 			return new \WP_Error( 'not_pending', __( 'This account does not have a pending password-change requirement.', 'bulk-password-reset' ) );
 		}
-		$current             = self::get( $user->ID );
+		$current = self::get( $user->ID );
+		if ( ( null !== $expected_req_at && (int) $expected_req_at !== $current['req_at'] )
+			|| ( null !== $expected_job_id && (string) $expected_job_id !== $current['job_id'] ) ) {
+			return new \WP_Error( 'not_pending', __( 'This account does not have a pending password-change requirement.', 'bulk-password-reset' ) );
+		}
+		$req_at_guard        = $current['req_at'];
+		$job_id_guard        = $current['job_id'];
 		$current['done_at']  = time();
 		$current['done_via'] = 'admin_clear';
 		$current['actor_id'] = get_current_user_id();
 		unset( $current['status'] );
-		update_user_meta( $user->ID, self::META_DATA, $current );
-		update_user_meta( $user->ID, self::META_STATE, 'cleared' );
-		if ( 'cleared' !== get_user_meta( $user->ID, self::META_STATE, true ) ) {
+		if ( ! self::persist_transition( $user->ID, 'cleared', $current, $req_at_guard, $job_id_guard ) ) {
 			return new \WP_Error( 'storage', __( 'The password-change requirement could not be cleared.', 'bulk-password-reset' ) );
 		}
 		return self::get( $user->ID );
@@ -322,6 +330,90 @@ final class Requirements {
 			'pages'  => max( 1, (int) ceil( $total / $size ) ),
 			'items'  => $items,
 		);
+	}
+
+	/**
+	 * Persist _bpr_state_meta and _bpr_state consistently, rolling back to the prior snapshot if either write fails.
+	 *
+	 * @param int         $user_id Account ID.
+	 * @param string      $target_state Target state: pending, completed or cleared.
+	 * @param array       $target_meta Candidate metadata array.
+	 * @param int|null    $expected_req_at Optional required req_at on the current pending record.
+	 * @param string|null $expected_job_id Optional required job_id on the current pending record.
+	 * @return bool Whether both keys now match the normalized target record.
+	 */
+	private static function persist_transition( $user_id, $target_state, $target_meta, $expected_req_at = null, $expected_job_id = null ) {
+		if ( ! in_array( $target_state, self::$states, true ) ) {
+			return false;
+		}
+		$had_state  = metadata_exists( 'user', $user_id, self::META_STATE );
+		$prev_state = $had_state ? get_user_meta( $user_id, self::META_STATE, true ) : null;
+		$had_meta   = metadata_exists( 'user', $user_id, self::META_DATA );
+		$prev_meta  = $had_meta ? get_user_meta( $user_id, self::META_DATA, true ) : null;
+
+		if ( null !== $expected_req_at || null !== $expected_job_id ) {
+			if ( 'pending' !== $prev_state ) {
+				return false;
+			}
+			$current = self::normalize( $prev_state, $prev_meta );
+			if ( null !== $expected_req_at && (int) $expected_req_at !== $current['req_at'] ) {
+				return false;
+			}
+			if ( null !== $expected_job_id && (string) $expected_job_id !== $current['job_id'] ) {
+				return false;
+			}
+		}
+
+		$expected   = self::normalize( $target_state, $target_meta );
+		$clean_meta = $expected;
+		unset( $clean_meta['status'] );
+
+		if ( ! $had_meta || $prev_meta !== $clean_meta ) {
+			if ( false === update_user_meta( $user_id, self::META_DATA, $clean_meta ) ) {
+				self::restore_snapshot( $user_id, $had_state, $prev_state, $had_meta, $prev_meta );
+				return false;
+			}
+		}
+		if ( self::normalize( $target_state, get_user_meta( $user_id, self::META_DATA, true ) ) !== $expected ) {
+			self::restore_snapshot( $user_id, $had_state, $prev_state, $had_meta, $prev_meta );
+			return false;
+		}
+
+		if ( ! $had_state || $prev_state !== $target_state ) {
+			if ( false === update_user_meta( $user_id, self::META_STATE, $target_state ) ) {
+				self::restore_snapshot( $user_id, $had_state, $prev_state, $had_meta, $prev_meta );
+				return false;
+			}
+		}
+		if ( get_user_meta( $user_id, self::META_STATE, true ) !== $target_state || self::get( $user_id ) !== $expected ) {
+			self::restore_snapshot( $user_id, $had_state, $prev_state, $had_meta, $prev_meta );
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Restore prior _bpr_state and _bpr_state_meta values after a partial write failure.
+	 *
+	 * @param int   $user_id Account ID.
+	 * @param bool  $had_state Whether _bpr_state existed prior to the transition.
+	 * @param mixed $prev_state Prior _bpr_state value.
+	 * @param bool  $had_meta Whether _bpr_state_meta existed prior to the transition.
+	 * @param mixed $prev_meta Prior _bpr_state_meta value.
+	 * @return void
+	 */
+	private static function restore_snapshot( $user_id, $had_state, $prev_state, $had_meta, $prev_meta ) {
+		if ( $had_state ) {
+			update_user_meta( $user_id, self::META_STATE, $prev_state );
+		} else {
+			delete_user_meta( $user_id, self::META_STATE );
+		}
+		if ( $had_meta ) {
+			update_user_meta( $user_id, self::META_DATA, $prev_meta );
+		} else {
+			delete_user_meta( $user_id, self::META_DATA );
+		}
 	}
 
 	/**

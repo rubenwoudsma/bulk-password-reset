@@ -135,6 +135,7 @@ final class Requirements_View {
 										<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" class="bpr-req-clear-form">
 											<input type="hidden" name="action" value="bpr_requirement_clear">
 											<input type="hidden" name="user_id" value="<?php echo esc_attr( (string) $item['id'] ); ?>">
+											<input type="hidden" name="req_at" value="<?php echo esc_attr( (string) $item['state']['req_at'] ); ?>">
 											<?php wp_nonce_field( 'bpr_requirement_clear_' . $item['id'] ); ?>
 											<label class="bpr-req-confirm">
 												<input type="checkbox" name="confirm_clear" value="1">
