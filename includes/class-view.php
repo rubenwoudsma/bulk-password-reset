@@ -215,6 +215,10 @@ final class View {
 						<input type="radio" name="mode" value="link" checked>
 						<span class="bpr-mode-content"><span class="bpr-mode-title"><?php esc_html_e( 'Send reset links', 'bulk-password-reset' ); ?> <span class="bpr-recommended"><?php esc_html_e( 'Recommended', 'bulk-password-reset' ); ?></span></span><span class="bpr-mode-description"><?php esc_html_e( 'Email each recipient a secure link to choose a new password. Existing passwords and browser sessions keep working until they change it.', 'bulk-password-reset' ); ?></span></span>
 					</label>
+					<label class="bpr-mode bpr-mode--require">
+						<input type="radio" name="mode" value="require">
+						<span class="bpr-mode-content"><span class="bpr-mode-title"><?php esc_html_e( 'Require change before next sign-in', 'bulk-password-reset' ); ?></span><span class="bpr-mode-description"><?php esc_html_e( 'Email each recipient a reset link and require a new password at their next password sign-in. Current browser sessions keep working until they sign out.', 'bulk-password-reset' ); ?></span></span>
+					</label>
 					<label class="bpr-mode bpr-mode--immediate">
 						<input type="radio" name="mode" value="invalidate">
 						<span class="bpr-mode-content"><span class="bpr-mode-title"><?php esc_html_e( 'Invalidate immediately', 'bulk-password-reset' ); ?></span><span class="bpr-mode-description"><?php esc_html_e( 'Stop current passwords and browser sessions from working, then email reset links. Choose this when access must end straight away.', 'bulk-password-reset' ); ?></span></span>
@@ -252,7 +256,15 @@ final class View {
 				<?php else : ?>
 					<h2><?php esc_html_e( 'Ready for the next batch', 'bulk-password-reset' ); ?></h2>
 				<?php endif; ?>
-				<div class="bpr-mode-summary"><span class="dashicons dashicons-email-alt" aria-hidden="true"></span><strong><?php echo 'invalidate' === $job['mode'] ? esc_html__( 'Invalidate passwords and browser sessions, then send reset links', 'bulk-password-reset' ) : esc_html__( 'Send reset links; existing passwords remain valid', 'bulk-password-reset' ); ?></strong></div>
+				<?php
+				$mode_summary = __( 'Send reset links; existing passwords remain valid', 'bulk-password-reset' );
+				if ( 'invalidate' === $job['mode'] ) {
+					$mode_summary = __( 'Invalidate passwords and browser sessions, then send reset links', 'bulk-password-reset' );
+				} elseif ( 'require' === $job['mode'] ) {
+					$mode_summary = __( 'Email reset links and require a password change before next sign-in; current browser sessions remain active', 'bulk-password-reset' );
+				}
+				?>
+				<div class="bpr-mode-summary"><span class="dashicons dashicons-email-alt" aria-hidden="true"></span><strong><?php echo esc_html( $mode_summary ); ?></strong></div>
 				<p class="bpr-help"><?php echo isset( $job['email']['format'] ) && 'html' === $job['email']['format'] ? esc_html__( 'Email format: HTML with a reset button. The confirmed logo is used when available.', 'bulk-password-reset' ) : esc_html__( 'Email format: plain text.', 'bulk-password-reset' ); ?></p>
 				<?php $email_logo = isset( $job['email']['logo_id'] ) ? Email_Settings::image( $job['email']['logo_id'] ) : null; ?>
 				<?php if ( $email_logo ) : ?>
@@ -260,6 +272,8 @@ final class View {
 				<?php endif; ?>
 				<?php if ( 'invalidate' === $job['mode'] ) : ?>
 					<div class="bpr-callout bpr-callout--warning"><span class="dashicons dashicons-warning" aria-hidden="true"></span><p><?php esc_html_e( 'Immediate invalidation cannot be undone. If email fails, the password still changes. Verify your site can send mail before starting. Application passwords and external sign-in providers are not revoked.', 'bulk-password-reset' ); ?></p></div>
+				<?php elseif ( 'require' === $job['mode'] ) : ?>
+					<div class="bpr-callout bpr-callout--warning"><span class="dashicons dashicons-info" aria-hidden="true"></span><p><?php esc_html_e( 'Current browser sessions continue working until sign-out or expiry; choose Invalidate immediately when active access must end now. If an email fails to send, no new sign-in requirement is added for that account. Application passwords, passkeys and external sign-in providers are not blocked.', 'bulk-password-reset' ); ?></p></div>
 				<?php endif; ?>
 				<?php if ( $job['note'] ) : ?>
 					<div class="bpr-note-preview"><h3><?php esc_html_e( 'Your email note', 'bulk-password-reset' ); ?></h3><p><?php echo esc_html( $job['note'] ); ?></p></div>
@@ -313,21 +327,26 @@ final class View {
 	 * @return void
 	 */
 	private function summary( $job ) {
-		$labels               = array(
+		$labels = array(
 			'ready'     => __( 'Awaiting confirmation', 'bulk-password-reset' ),
 			'running'   => __( 'In progress', 'bulk-password-reset' ),
 			'complete'  => __( 'Complete', 'bulk-password-reset' ),
 			'cancelled' => __( 'Cancelled', 'bulk-password-reset' ),
 		);
-		$stats                = array(
-			'total'       => __( 'Selected users at preview', 'bulk-password-reset' ),
-			'sent'        => __( 'Emails accepted', 'bulk-password-reset' ),
-			'failed'      => __( 'Failed', 'bulk-password-reset' ),
-			'skipped'     => __( 'Skipped', 'bulk-password-reset' ),
-			'uncertain'   => __( 'Outcome unknown', 'bulk-password-reset' ),
-			'invalidated' => __( 'Passwords invalidated', 'bulk-password-reset' ),
+		$stats  = array(
+			'total'     => __( 'Selected users at preview', 'bulk-password-reset' ),
+			'sent'      => __( 'Emails accepted', 'bulk-password-reset' ),
+			'failed'    => __( 'Failed', 'bulk-password-reset' ),
+			'skipped'   => __( 'Skipped', 'bulk-password-reset' ),
+			'uncertain' => __( 'Outcome unknown', 'bulk-password-reset' ),
 		);
+		if ( 'require' === $job['mode'] ) {
+			$stats['required'] = __( 'Changes required', 'bulk-password-reset' );
+		} else {
+			$stats['invalidated'] = __( 'Passwords invalidated', 'bulk-password-reset' );
+		}
 		$counts               = $job;
+		$counts['required']   = isset( $job['required'] ) ? (int) $job['required'] : 0;
 		$expired              = $job['expires'] <= time() && in_array( $job['status'], array( 'ready', 'running' ), true );
 		$counts['uncertain'] += $job['in_flight'] ? 1 : 0;
 		$review_ids           = array_unique( array_merge( $job['failed_ids'], $job['uncertain_ids'], $job['in_flight'] ? array( $job['in_flight'] ) : array() ) );
@@ -348,7 +367,11 @@ final class View {
 					<div class="bpr-stat" data-bpr-stat="<?php echo esc_attr( $key ); ?>"><dt><?php echo esc_html( $label ); ?></dt><dd><?php echo esc_html( number_format_i18n( $counts[ $key ] ) ); ?></dd></div>
 				<?php endforeach; ?>
 			</dl>
-			<div class="bpr-report-footnote"><p><?php esc_html_e( 'Accepted for sending does not guarantee delivery. Users with an unknown outcome are not retried automatically; review them separately. No passwords or reset links are stored in this report.', 'bulk-password-reset' ); ?></p></div>
+			<div class="bpr-report-footnote"><p><?php esc_html_e( 'Accepted for sending does not guarantee delivery. Users with an unknown outcome are not retried automatically; review them separately. No passwords or reset links are stored in this report.', 'bulk-password-reset' ); ?>
+			<?php if ( 'require' === $job['mode'] ) : ?>
+				<a href="<?php echo esc_url( add_query_arg( 'view', 'requirements', Admin::url() ) ); ?>"><?php esc_html_e( 'View password-change requirement statuses.', 'bulk-password-reset' ); ?></a>
+			<?php endif; ?>
+			</p></div>
 			<?php if ( $review_ids ) : ?>
 				<div class="bpr-review-accounts"><h3><?php esc_html_e( 'Users to review', 'bulk-password-reset' ); ?></h3><p><?php esc_html_e( 'Up to 100 users with failed resets and 100 users with unknown outcomes are listed here.', 'bulk-password-reset' ); ?></p><ul>
 					<?php

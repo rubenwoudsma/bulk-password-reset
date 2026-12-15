@@ -32,7 +32,12 @@ final class Email {
 			__( 'The administrator of %s has requested that you choose a new password.', 'bulk-password-reset' ),
 			$site
 		);
-		$warning = 'invalidate' === $mode ? __( 'Your previous password and browser sessions have been invalidated.', 'bulk-password-reset' ) : '';
+		$warning = '';
+		if ( 'invalidate' === $mode ) {
+			$warning = __( 'Your previous password and browser sessions have been invalidated.', 'bulk-password-reset' );
+		} elseif ( 'require' === $mode ) {
+			$warning = __( 'You must choose a new password before your next sign-in. Any current browser session remains active until you sign out.', 'bulk-password-reset' );
+		}
 		$account = sprintf(
 			/* translators: %s: account login. */
 			__( 'Username: %s', 'bulk-password-reset' ),
@@ -107,7 +112,7 @@ final class Email {
 	public static function example( $mode = 'link' ) {
 		return self::message(
 			'example-user.',
-			'invalidate' === $mode ? 'invalidate' : 'link',
+			in_array( $mode, Service::MODES, true ) ? $mode : 'link',
 			__( 'Example note from your administrator.', 'bulk-password-reset' ),
 			'https://example.invalid/password-reset-example',
 			Email_Settings::get(),
@@ -168,7 +173,7 @@ final class Email {
 			return new \WP_Error( 'forbidden', __( 'You cannot send password-reset test emails.', 'bulk-password-reset' ) );
 		}
 		$user = wp_get_current_user();
-		if ( ! in_array( $mode, array( 'link', 'invalidate' ), true ) || ! is_email( $user->user_email ) ) {
+		if ( ! in_array( $mode, Service::MODES, true ) || ! is_email( $user->user_email ) ) {
 			return new \WP_Error( 'test', __( 'Choose a valid example mode and check your profile email address.', 'bulk-password-reset' ) );
 		}
 		return self::send( $user->user_email, self::example( $mode ) );

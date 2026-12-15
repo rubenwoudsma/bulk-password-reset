@@ -4,32 +4,34 @@ Tags: password reset, reset password, users, user role, bulk
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Reset WordPress passwords in bulk by role or user. Preview recipients, email reset links, or invalidate passwords and sessions. Free.
+Reset WordPress passwords in bulk by role or user. Preview first, email reset links, require changes at sign-in, or invalidate sessions. Free.
 
 == Description ==
 
 With Bulk Password Reset, you can reset WordPress user passwords in bulk by role or by selecting individual users. Preview the recipients before sending reset links or changing passwords, then follow progress in the WordPress dashboard.
 
-Send reset links when users can keep their existing passwords until they choose new ones. Use immediate invalidation when eligible users' passwords and browser sessions need to stop working now.
+Send reset links when users can keep their existing passwords until they choose new ones. Require a password change before next sign-in when active users should finish their current session first. Use immediate invalidation when eligible users' passwords and browser sessions need to stop working now.
 
 Every feature is free, with no paid edition or total user limit. Your own account and privileged accounts are protected. No separate registration, telemetry or third-party service is required.
 
 = When to use Bulk Password Reset =
 
 * **After an account import or site migration.** Send links to the users who need to choose a new password.
+* **For planned credential rotation without interrupting active work.** Email reset links and require recipients to choose a different password before their next password sign-in, then track pending and completed changes.
 * **When you suspect password exposure.** Test outgoing mail, then invalidate the affected users' passwords and browser sessions if access must stop immediately.
 * **For a targeted reset on a membership or training site.** Choose the affected roles or users and use the results to see which accounts need follow-up.
 
-= Two reset modes =
+= Three reset modes =
 
 * Send reset links: each user receives a WordPress single-use password-reset link. Existing passwords and browser sessions continue working until the user changes their password.
+* Require change before next sign-in: each user receives a WordPress single-use password-reset link while their current browser session stays active. Once the email is accepted for sending, their next password sign-in is blocked until they set a different password through the reset link or their profile.
 * Invalidate immediately: replace each eligible user's password with a unique, unknown random value, end their browser sessions, and email a link to choose a new password. Passwords are never emailed.
 
-Immediate invalidation cannot be undone. If email fails, the password still changes. Test outgoing mail before using this mode. Application passwords and external identity-provider sessions are not revoked.
+Immediate invalidation cannot be undone. If email fails in immediate mode, the password still changes; in require mode, a failed email leaves the account unblocked and marks it for review. Test outgoing mail before starting. Application passwords, passkeys and external identity-provider sessions are not revoked or blocked by password-sign-in requirements.
 
 = Designed for careful administration =
 
@@ -40,23 +42,24 @@ Immediate invalidation cannot be undone. If email fails, the password still chan
 * Optional plain-text email note and user-locale support.
 * Plain-text emails by default, or optional HTML emails with a reset button and your site's logo.
 * Safe email previews and a nonfunctional test message sent only to your own profile address.
-* Optional WP-CLI commands (`wp bulk-password-reset`) for read-only previews, confirmed resets, status, resume and cancellation.
+* Optional WP-CLI commands (`wp bulk-password-reset`) for read-only previews, confirmed resets (`--mode=link`, `--mode=require` or `--mode=invalidate`), status, resume and cancellation.
+* Durable per-account requirement tracking (**Pending password change**, **Password changed** and **Requirement cleared**) with current-password reuse prevention and confirmed administrator clear controls.
 * A light, responsive admin layout with clear steps, reset-mode cards, and progress reports.
 * WordPress reset-key generation, hashing, expiration and single-use validation.
 * Per-request operator permissions and per-account edit checks.
-* Separate counts for emails accepted for sending, failures, protected accounts, interrupted outcomes and password invalidations.
+* Separate counts for emails accepted for sending, failures, protected accounts, interrupted outcomes, required changes and password invalidations.
 
-Your own account, administrators, super administrators, and accounts that can manage settings or edit users are always excluded, even if they also hold a selected role. Use WordPress's individual recovery flow for these accounts.
+Your own account, administrators, super administrators, and accounts that can manage settings or edit users are always excluded, even if they also hold a selected role. Accounts later promoted to an administrative capability automatically bypass any older pending requirement. Use WordPress's individual recovery flow for privileged accounts.
 
 Role-based selections are evaluated again during processing. Accounts registered after the preview are excluded; existing accounts whose roles change may enter or leave the selection. The preview count is a candidate count, not a promise of successful resets.
 
 = Multisite =
 
-Only super administrators can use this tool on multisite. Selection is limited to members of the current site. Passwords and browser sessions are shared across the network, so invalidation affects those accounts on every site. This is not a network-wide selection screen.
+Only super administrators can use this tool on multisite. Selection is limited to members of the current site. Passwords, browser sessions and pending password-change requirements apply to the shared WordPress user account across the network; activate the plugin network-wide when enforcing sign-in requirements across subsites. This is not a network-wide selection screen.
 
 = Privacy =
 
-WordPress sends mail to the account's existing email address through your site's mail configuration. The plugin stores one site's latest job, its administrator ID, selected roles or user IDs, optional note, confirmed email format/logo ID, progress and aggregate counts in a non-autoloaded database option. Site-local email preferences are stored separately and removed on uninstall. It does not store plaintext passwords, reset links, or reset keys in job data or public log files. WordPress stores the hashed reset key in its own user record. Optional logos use a static Media Library image URL, which an email client may request; no recipient-specific image URL or tracking pixel is added.
+WordPress sends mail to the account's existing email address through your site's mail configuration. The plugin stores one site's latest job, its administrator ID, selected roles or user IDs, optional note, confirmed email format/logo ID, progress and aggregate counts in a non-autoloaded database option. When a password change is required, two minimal user-meta keys (`_bpr_state` and `_bpr_state_meta`) record only the status (`pending`, `completed` or `cleared`), timestamps, originating blog/job ID and completion/clear origin—never passwords, password history, reset links, reset keys or email addresses. Site-local email preferences and all requirement user meta are removed on uninstall. WordPress stores the hashed reset key in its own user record. Optional logos use a static Media Library image URL, which an email client may request; no recipient-specific image URL or tracking pixel is added.
 
 An unfinished reset expires after 48 hours and cannot then be resumed. The latest results retain up to 100 user IDs with failed resets and 100 with unknown outcomes for review. Completed and cancelled results keep their status after the resume deadline. Results are replaced by the next preview or deleted on uninstall; opening the chooser does not erase them. Existing log files from older plugin versions are not automatically removed; administrators should inspect and remove them. No data is sent to the plugin author.
 
@@ -92,6 +95,10 @@ Yes. Select one or more roles, including custom roles, under Users > Bulk Passwo
 
 Sending reset links leaves existing passwords working. Choose immediate invalidation when eligible users' existing passwords and browser sessions must stop working immediately. The plugin emails a link so each user can choose a new password. Verify outgoing mail first. Invalidation still changes a password if sending the email fails. Application passwords and external identity-provider sessions are not revoked.
 
+= How does requiring a password change before next sign-in work? =
+
+Choose Require change before next sign-in when currently signed-in users should finish their active session, while their next password sign-in requires choosing a new password first. Each eligible recipient is emailed a WordPress single-use reset link; only after WordPress accepts the email is the account marked Pending password change. Existing browser cookies continue working until sign-out or expiry. New password sign-ins are blocked until the user sets a different password (reusing the current password is rejected without storing password history). Administrators can review Pending, Password changed and Requirement cleared counts under Users > Bulk Password Reset > Password requirements, or clear a pending requirement after confirmation. Application passwords, passkeys and external identity-provider sessions are not blocked.
+
 = Can I choose one shared password for everybody? =
 
 No. Shared passwords, configurable reset keys and plaintext password emails from older versions have been removed.
@@ -119,6 +126,14 @@ Progress is saved before each account is processed. An account with an uncertain
 The old settings, including stored shared passwords and custom keys, are deleted when an authorized administrator next opens WordPress administration or activates the plugin. New jobs start in link mode. The legacy plugin entry-point filename is retained so existing installations remain activated. Old translation files and the old reset handlers are replaced.
 
 == Changelog ==
+
+= 2.2.0 =
+* Add Require change before next sign-in mode (`require` in dashboard and WP-CLI), keeping active browser sessions working while blocking new password sign-ins until a different password is set.
+* Send the reset email before recording a pending sign-in requirement so failed notifications are flagged for review without locking out the recipient.
+* Reject reusing the current password during required resets and self-service profile updates without storing password history.
+* Add the Password requirements screen with Pending password change, Password changed and Requirement cleared counts, paginated history, confirmed administrator clear controls, and full uninstall cleanup.
+* Keep requirement state and audit metadata consistent across partial database writes or stale requests, and bypass promoted administrators automatically.
+* Add lifecycle hooks and a guarded login-policy helper so companion security plugins can record pending password-change requirements for eligible non-privileged accounts.
 
 = 2.1.0 =
 * Add optional HTML reset emails with a clear reset button, copyable link and plain-text alternative through standard PHPMailer mail.
@@ -152,6 +167,9 @@ The old settings, including stored shared passwords and custom keys, are deleted
 * Last historical WordPress.org release. Do not use for new installations.
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+Adds an optional mode to require a password change before next sign-in, with status tracking and administrator clear controls. Existing reset modes and settings remain unchanged.
 
 = 2.0.2 =
 Fixes automatically linked reset URLs for usernames ending in a period. No settings or saved reset jobs need to be migrated.

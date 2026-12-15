@@ -15,13 +15,14 @@ Confirm the preview to begin. Each request handles up to 20 candidates. Use **Co
 | Mode | Existing password | Browser sessions | Email |
 | --- | --- | --- | --- |
 | Send reset links (default) | Remains valid until the user resets it | Left intact by this plugin | WordPress single-use reset link |
+| Require change before next sign-in | Blocked for new password sign-ins once email is accepted; reusing current password rejected | Existing sessions stay active until sign-out or expiry | WordPress single-use reset link |
 | Invalidate immediately | Replaced with a unique unknown random password | Explicitly revoked | Link to choose a new password |
 
-Immediate invalidation cannot be reversed, including if email fails. Application passwords and external sign-in providers are unaffected. Core or another plugin may apply additional policies when the recipient completes a reset.
+Immediate invalidation cannot be reversed, including if email fails. In `require` mode, mail is sent before storing the pending requirement so mail failures do not lock out the recipient; authorized operators can track **Pending password change**, **Password changed** and **Requirement cleared** under **Users → Bulk Password Reset → Password requirements** and clear individual pending requirements with confirmation. Application passwords, passkeys and external sign-in providers are unaffected. Core or another plugin may apply additional policies when the recipient completes a reset.
 
-The operator needs both `manage_options` and `edit_users`. Every target also requires `edit_user`. Own accounts, administrators, super administrators, and accounts with `manage_options` or `edit_users` are always protected, including accounts with multiple roles.
+The operator needs both `manage_options` and `edit_users`. Every target also requires `edit_user`. Own accounts, administrators, super administrators, and accounts with `manage_options` or `edit_users` are always protected, including accounts with multiple roles, and bypass any older pending requirement if promoted later.
 
-On multisite, only super administrators may operate the plugin. Selection is site-scoped; password and browser-session changes affect the shared account throughout the network. There is no network-wide recipient selector.
+On multisite, only super administrators may operate the plugin. Selection is site-scoped; password, browser-session and pending-requirement changes affect the shared account throughout the network (network-activate the plugin when enforcing `require` mode across all subsites). There is no network-wide recipient selector.
 
 ## Optional HTML reset emails
 
@@ -42,6 +43,7 @@ Always pass an explicit authorized WordPress operator with `--user=<id|login>` (
 ```sh
 wp bulk-password-reset preview --roles=subscriber --user=admin
 wp bulk-password-reset start --roles=subscriber --mode=link --yes --user=admin
+wp bulk-password-reset start --roles=subscriber --mode=require --yes --user=admin
 wp bulk-password-reset status --format=json --user=admin
 wp bulk-password-reset resume <job-id> --max-batches=5 --user=admin
 wp bulk-password-reset cancel <job-id> --yes --user=admin

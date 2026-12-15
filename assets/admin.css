@@ -72,6 +72,7 @@
 .bpr-mode { display: flex; align-items: flex-start; gap: 13px; padding: 20px; border: 1px solid var(--bpr-border); border-radius: 10px; cursor: pointer; }
 .bpr-mode > input { margin-top: 3px !important; }
 .bpr-mode:has(input:checked) { border-color: #63a7c0; background: #f4fbfe; box-shadow: inset 3px 0 0 var(--bpr-accent); }
+.bpr-mode--require:has(input:checked) { border-color: #5b93be; background: #f3f8fd; box-shadow: inset 3px 0 0 #1f6396; }
 .bpr-mode--immediate:has(input:checked) { border-color: #d0aa63; background: #fffbf3; box-shadow: inset 3px 0 0 #966415; }
 .bpr-mode-content, .bpr-mode-description { display: block; }
 .bpr-mode-content { min-width: 0; }

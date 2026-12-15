@@ -142,7 +142,46 @@ final class Requirements {
 		if ( ! self::persist_transition( $user->ID, 'pending', $meta ) ) {
 			return new \WP_Error( 'storage', __( 'The password-change requirement could not be saved.', 'bulk-password-reset' ) );
 		}
-		return self::get( $user->ID );
+		$saved = self::get( $user->ID );
+		do_action( 'bulk_password_reset_requirement_pending', $user->ID, $saved );
+		return $saved;
+	}
+
+	/**
+	 * Record a pending password-change requirement from a trusted login-policy integration
+	 * (such as breached-password screening) for an eligible non-privileged site member.
+	 *
+	 * @param int    $user_id Target account ID.
+	 * @param string $source Integration identifier slug.
+	 * @return array|\WP_Error Saved state record or error.
+	 */
+	public static function require_for_login_policy( $user_id, $source = '' ) {
+		$user = get_user_by( 'id', absint( $user_id ) );
+		if ( ! ( $user instanceof \WP_User ) || ! $user->exists()
+			|| Service::is_privileged( $user )
+			|| ! is_user_member_of_blog( $user->ID, get_current_blog_id() ) ) {
+			return new \WP_Error( 'forbidden', __( 'This account is protected or outside the current site.', 'bulk-password-reset' ) );
+		}
+		$allowed = wp_is_password_reset_allowed_for_user( $user );
+		if ( is_wp_error( $allowed ) || ! $allowed ) {
+			return new \WP_Error( 'policy_blocked', __( 'Password resets are disabled for this account.', 'bulk-password-reset' ) );
+		}
+		$slug = is_string( $source ) ? sanitize_key( $source ) : '';
+		$meta = array(
+			'req_at'   => time(),
+			'req_by'   => 0,
+			'req_blog' => get_current_blog_id(),
+			'job_id'   => '' !== $slug ? substr( 'ext:' . $slug, 0, 64 ) : 'ext:policy',
+			'done_at'  => 0,
+			'done_via' => '',
+			'actor_id' => 0,
+		);
+		if ( ! self::persist_transition( $user->ID, 'pending', $meta ) ) {
+			return new \WP_Error( 'storage', __( 'The password-change requirement could not be saved.', 'bulk-password-reset' ) );
+		}
+		$saved = self::get( $user->ID );
+		do_action( 'bulk_password_reset_requirement_pending', $user->ID, $saved );
+		return $saved;
 	}
 
 	/**
@@ -170,7 +209,11 @@ final class Requirements {
 		$current['done_via'] = $via;
 		$current['actor_id'] = 0;
 		unset( $current['status'] );
-		return self::persist_transition( $id, 'completed', $current, $req_at_guard, $job_id_guard );
+		if ( ! self::persist_transition( $id, 'completed', $current, $req_at_guard, $job_id_guard ) ) {
+			return false;
+		}
+		do_action( 'bulk_password_reset_requirement_completed', $id, self::get( $id ) );
+		return true;
 	}
 
 	/**
@@ -199,7 +242,11 @@ final class Requirements {
 		$current['done_via'] = $via;
 		$current['actor_id'] = absint( $actor_id );
 		unset( $current['status'] );
-		return self::persist_transition( $id, 'cleared', $current, $req_at_guard, $job_id_guard );
+		if ( ! self::persist_transition( $id, 'cleared', $current, $req_at_guard, $job_id_guard ) ) {
+			return false;
+		}
+		do_action( 'bulk_password_reset_requirement_cleared', $id, self::get( $id ) );
+		return true;
 	}
 
 	/**
@@ -235,7 +282,9 @@ final class Requirements {
 		if ( ! self::persist_transition( $user->ID, 'cleared', $current, $req_at_guard, $job_id_guard ) ) {
 			return new \WP_Error( 'storage', __( 'The password-change requirement could not be cleared.', 'bulk-password-reset' ) );
 		}
-		return self::get( $user->ID );
+		$saved = self::get( $user->ID );
+		do_action( 'bulk_password_reset_requirement_cleared', $user->ID, $saved );
+		return $saved;
 	}
 
 	/**

@@ -158,9 +158,12 @@ final class EmailTest extends TestCase
         self::assertStringContainsString('example.invalid', $html);
         $_POST['to'] = 'untrusted@example.test';
         self::assertTrue(Email::send_test('invalidate'));
-        self::assertCount(1, $this->mails);
+        self::assertTrue(Email::send_test('require'));
+        self::assertCount(2, $this->mails);
         self::assertSame(get_userdata($this->admin)->user_email, $this->mails[0]['to']);
+        self::assertStringContainsString('before your next sign-in', $this->mails[1]['message']);
         self::assertStringNotContainsString($key, $this->mails[0]['message']);
+        self::assertStringNotContainsString($key, $this->mails[1]['message']);
         self::assertSame($before, $this->state($this->target));
         self::assertSame($job, get_option(Jobs::OPTION));
         self::assertInstanceOf(WP_User::class, check_password_reset_key($key, get_userdata($this->target)->user_login));
@@ -284,7 +287,7 @@ final class EmailTest extends TestCase
 
     public static function recoveryModes(): array
     {
-        return [['plain','link'], ['plain','invalidate'], ['html','link'], ['html','invalidate']];
+        return [['plain','link'], ['plain','require'], ['plain','invalidate'], ['html','link'], ['html','require'], ['html','invalidate']];
     }
 
     #[DataProvider('recoveryModes')]
@@ -311,8 +314,8 @@ final class EmailTest extends TestCase
         self::assertStringEndsWith('.', $query['login']);
         self::assertSame('rp', $query['action']);
         self::assertInstanceOf(WP_User::class, check_password_reset_key($query['key'], $query['login']));
-        self::assertSame($mode === 'link', $sessions->verify($token));
-        self::assertSame($mode === 'link', wp_check_password('Original-test-password!', get_userdata($this->target)->user_pass));
+        self::assertSame($mode !== 'invalidate', $sessions->verify($token));
+        self::assertSame($mode !== 'invalidate', wp_check_password('Original-test-password!', get_userdata($this->target)->user_pass));
         reset_password(get_userdata($this->target), 'New-test-password!');
         self::assertInstanceOf(WP_Error::class, check_password_reset_key($query['key'], $query['login']));
         self::assertTrue(wp_check_password('New-test-password!', get_userdata($this->target)->user_pass));

@@ -5,6 +5,7 @@ require_once dirname(__DIR__) . '/includes/class-cli.php';
 use BulkPasswordReset\Cli;
 use BulkPasswordReset\Email_Settings;
 use BulkPasswordReset\Jobs;
+use BulkPasswordReset\Requirements;
 use BulkPasswordReset\Service;
 use PHPUnit\Framework\TestCase;
 
@@ -503,6 +504,54 @@ final class CliTest extends TestCase
         self::assertSame('cancelled', $this->decodeJson($cancelledSubsite['stdout'])['status']);
         wp_cache_flush();
         self::assertSame($rootJob, get_option(Jobs::OPTION));
+    }
+
+    public function testSubprocessRequireModeSetsPendingRequirementAndPreservesActiveSession(): void
+    {
+        $beforePass = get_userdata($this->target)->user_pass;
+        $sessions = WP_Session_Tokens::get_instance($this->target);
+        $token = $sessions->create(time() + HOUR_IN_SECONDS);
+
+        $preview = $this->wp(['preview', '--users=' . $this->target, '--mode=require', '--user=' . $this->admin]);
+        self::assertSame(Cli::EXIT_OK, $preview['code']);
+        self::assertStringContainsString('Mode: require', $preview['stdout']);
+        self::assertStringContainsString('Require mode keeps current browser sessions active', $preview['stderr']);
+
+        $start = $this->wp([
+            'start',
+            '--users=' . $this->target,
+            '--mode=require',
+            '--yes',
+            '--format=json',
+            '--user=' . $this->admin,
+        ]);
+        self::assertSame(Cli::EXIT_OK, $start['code']);
+        $report = $this->decodeJson($start['stdout']);
+        self::assertSame('complete', $report['status']);
+        self::assertSame('require', $report['mode']);
+        self::assertSame(1, $report['sent']);
+        self::assertSame(1, $report['required']);
+        self::assertSame(0, $report['invalidated']);
+        self::assertStringContainsString('Require mode keeps current browser sessions active', $start['stderr']);
+
+        wp_cache_flush();
+        $user = get_userdata($this->target);
+        self::assertSame($beforePass, $user->user_pass);
+        self::assertTrue(WP_Session_Tokens::get_instance($this->target)->verify($token));
+        self::assertTrue(Requirements::is_pending($user));
+        self::assertWPErrorCode('bpr_password_change_required', wp_authenticate($user->user_login, 'Original-cli-password-2026!'));
+
+        $mails = $this->spooledMails();
+        self::assertCount(1, $mails);
+        self::assertStringContainsString('before your next sign-in', $mails[0]['message']);
+        self::assertSame(1, preg_match('~https?://[^\s"]+/wp-login\.php\?[^\s"]+~', $mails[0]['message'], $matches));
+        parse_str((string) parse_url($matches[0], PHP_URL_QUERY), $query);
+        $recovered = check_password_reset_key($query['key'], $query['login']);
+        self::assertInstanceOf(WP_User::class, $recovered);
+        reset_password($recovered, 'Recovered-after-cli-require-2026!');
+
+        self::assertSame('completed', Requirements::get($this->target)['status']);
+        self::assertInstanceOf(WP_User::class, wp_authenticate($user->user_login, 'Recovered-after-cli-require-2026!'));
     }
 
     private function wp(array $subcommandArgs, string $stdin = '', array $extraEnv = [], bool $autoMultisiteUrl = true): array
