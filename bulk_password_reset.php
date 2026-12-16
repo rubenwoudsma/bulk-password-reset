@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: Bulk Password Reset
+ * Plugin Name: Bulk Password Reset – Force & Batch Password Resets by Role
  * Plugin URI: https://github.com/rubenwoudsma/bulk-password-reset
  * Description: Bulk reset WordPress user passwords by role or selection. Preview first, send secure reset links, or invalidate passwords. Always free.
  * Version: 2.2.0

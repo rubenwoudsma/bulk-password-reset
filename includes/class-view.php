@@ -72,8 +72,10 @@ final class View {
 		$show_req_nav = $this->requirements || $req_service->has_any();
 		$on_workflow  = ! $this->email && ! $this->requirements;
 		?>
-		<div class="wrap bpr-app">
-			<header class="bpr-header">
+		<div class="wrap">
+			<hr class="wp-header-end">
+			<div class="bpr-app">
+				<header class="bpr-header">
 				<div class="bpr-brand">
 					<img class="bpr-plugin-icon" src="<?php echo esc_url( $icon ); ?>" width="64" height="64" alt="">
 					<div>
@@ -155,6 +157,7 @@ final class View {
 				</aside>
 			</div>
 			<footer class="bpr-footer"><?php echo esc_html( 'Bulk Password Reset ' . BULK_PASSWORD_RESET_VERSION ); ?><span aria-hidden="true"> · </span><?php esc_html_e( 'Open source. No tracking.', 'bulk-password-reset' ); ?></footer>
+			</div>
 		</div>
 		<?php
 	}
