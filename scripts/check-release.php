@@ -20,6 +20,10 @@ $field = static function (string $text, string $name): string {
     return trim($match[1] ?? '');
 };
 $version = $field($plugin, 'Version');
+$plugin_name = $field($plugin, 'Plugin Name');
+preg_match('/^===\s*(.+?)\s*===$/m', $readme, $title_match);
+$readme_title = trim($title_match[1] ?? '');
+if ($plugin_name === '' || ($readme_title !== $plugin_name && !str_starts_with($readme_title, $plugin_name . ' – ') && !str_starts_with($readme_title, $plugin_name . ' - '))) { $errors[] = 'readme.txt title must equal or start with the Plugin Name header.'; }
 if (!preg_match('/^[0-9]+\.[0-9]+\.[0-9]+$/D', $version)) { $errors[] = 'Version must be numeric major.minor.patch.'; }
 if ($field($readme, 'Stable tag') !== $version) { $errors[] = 'Stable tag and PHP version differ.'; }
 foreach (['Requires at least', 'Requires PHP'] as $name) {

@@ -1,4 +1,4 @@
-=== Bulk Password Reset ===
+=== Bulk Password Reset – Force & Batch Password Resets by Role ===
 Contributors: rubenw
 Tags: password reset, reset password, users, user role, bulk
 Requires at least: 6.8

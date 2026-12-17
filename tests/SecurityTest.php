@@ -663,6 +663,11 @@ final class SecurityTest extends TestCase
         $html = ob_get_clean();
         self::assertStringNotContainsString('<script>', $html);
         self::assertStringContainsString('A &amp; B', $html);
+        $anchorPos = strpos($html, 'class="wp-header-end"');
+        $appPos = strpos($html, 'class="bpr-app"');
+        self::assertIsInt($anchorPos);
+        self::assertIsInt($appPos);
+        self::assertLessThan($appPos, $anchorPos);
         self::assertSame([], $this->mails);
     }
 
