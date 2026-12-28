@@ -96,6 +96,11 @@
 .bpr-check-list li::before { position: absolute; top: 0; left: 0; color: #27816a; content: "\2713"; font-weight: 700; }
 .bpr-details { padding-top: 16px; border-top: 1px solid #e7edf2; color: #3e5e75; font-size: 12px; }
 .bpr-details summary { cursor: pointer; line-height: 1.6; }
+.bpr-companion-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.bpr-companion-header h2 { margin: 0; }
+.bpr-pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: #edf2f7; color: #4a5e72; font-size: 11px; font-weight: 650; }
+.bpr-pill--active { background: #e2f5ec; color: #1d6346; }
+.bpr-pill--warning { background: #fef3c7; color: #854d0e; }
 .bpr-author { background: linear-gradient(140deg, #eff9fe, #fff 80%); }
 .bpr-author .bpr-eyebrow { font-size: 10px; }
 .bpr-author-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }

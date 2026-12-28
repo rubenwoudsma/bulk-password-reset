@@ -4,7 +4,7 @@ Tags: password reset, reset password, users, user role, bulk
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.2.0
+Stable tag: 2.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -53,6 +53,10 @@ Your own account, administrators, super administrators, and accounts that can ma
 
 Role-based selections are evaluated again during processing. Accounts registered after the preview are excluded; existing accounts whose roles change may enter or leave the selection. The preview count is a candidate count, not a promise of successful resets.
 
+= Pair with Woudloper Breached Password Check =
+
+Want to ensure users choose a password that has not appeared in public data breaches? Pair Bulk Password Reset with the free [Woudloper Breached Password Check](https://wordpress.org/plugins/woudloper-breached-password-check/) plugin. It screens new, reset, profile and optional sign-in passwords using privacy-preserving Have I Been Pwned `k`-anonymity range checks (`5`-character SHA-1 prefixes only, with response padding and fail-open timeouts), and can delegate breached sign-in resets directly to Bulk Password Reset.
+
 = Multisite =
 
 Only super administrators can use this tool on multisite. Selection is limited to members of the current site. Passwords, browser sessions and pending password-change requirements apply to the shared WordPress user account across the network; activate the plugin network-wide when enforcing sign-in requirements across subsites. This is not a network-wide selection screen.
@@ -80,6 +84,7 @@ Requires WordPress 6.8 or newer and PHP 8.2 or newer.
 2. Review candidate accounts and explicitly confirm before starting a reset.
 3. Review the completed reset on step 3, then choose Start a new reset when ready.
 4. Preview the optional HTML password reset email with your site logo and a clear reset button.
+5. Track pending, completed, and cleared password-change requirements with confirmed clear controls.
 
 == Frequently Asked Questions ==
 
@@ -127,6 +132,11 @@ The old settings, including stored shared passwords and custom keys, are deleted
 
 == Changelog ==
 
+= 2.2.1 =
+* Place WordPress administration notices cleanly above the plugin header card (`wp-header-end`).
+* Add a sidebar companion status card and documentation link for the free Woudloper Breached Password Check plugin.
+* Clarify the WordPress.org directory title while keeping `Bulk Password Reset` concise on the installed Plugins screen, and add directory screenshot 5 for password-change requirements.
+
 = 2.2.0 =
 * Add Require change before next sign-in mode (`require` in dashboard and WP-CLI), keeping active browser sessions working while blocking new password sign-ins until a different password is set.
 * Send the reset email before recording a pending sign-in requirement so failed notifications are flagged for review without locking out the recipient.
@@ -167,6 +177,9 @@ The old settings, including stored shared passwords and custom keys, are deleted
 * Last historical WordPress.org release. Do not use for new installations.
 
 == Upgrade Notice ==
+
+= 2.2.1 =
+Places WordPress admin notices above the plugin header card and adds companion status detection for Woudloper Breached Password Check.
 
 = 2.2.0 =
 Adds an optional mode to require a password change before next sign-in, with status tracking and administrator clear controls. Existing reset modes and settings remain unchanged.
