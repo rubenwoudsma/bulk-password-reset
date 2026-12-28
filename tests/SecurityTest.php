@@ -703,6 +703,51 @@ final class SecurityTest extends TestCase
         wp_deregister_style($handle);
     }
 
+    public function testCompanionCardReflectsMissingInactiveAndActiveStates(): void
+    {
+        if (is_multisite()) {
+            grant_super_admin($this->admin);
+        }
+        wp_set_current_user($this->admin);
+
+        wp_cache_set('plugins', ['' => []], 'plugins');
+        self::assertSame(['state' => 'missing', 'plugin_file' => ''], BulkPasswordReset\View::companion_status());
+        ob_start();
+        (new Admin($this->jobs))->render();
+        $missingHtml = (string) ob_get_clean();
+        self::assertStringContainsString('wordpress.org/plugins/woudloper-breached-password-check/', $missingHtml);
+
+        wp_cache_set('plugins', [
+            '' => [
+                'woudloper-breached-password-check/woudloper-breached-password-check.php' => [
+                    'Name' => 'Woudloper Breached Password Check',
+                    'Version' => '1.0.2',
+                    'TextDomain' => 'woudloper-breached-password-check',
+                ],
+            ],
+        ], 'plugins');
+        self::assertSame(
+            ['state' => 'inactive', 'plugin_file' => 'woudloper-breached-password-check/woudloper-breached-password-check.php'],
+            BulkPasswordReset\View::companion_status()
+        );
+        ob_start();
+        (new Admin($this->jobs))->render();
+        $inactiveHtml = (string) ob_get_clean();
+        self::assertStringContainsString('Installed · Inactive', $inactiveHtml);
+        self::assertStringContainsString('Woudloper Breached Password Check is installed on this site, but currently deactivated.', $inactiveHtml);
+
+        if (!class_exists('\WoudloperBreachedPasswordCheck\Admin', false)) {
+            eval('namespace WoudloperBreachedPasswordCheck; final class Admin { public static function url(): string { return admin_url("users.php?page=woudloper-breached-password-check"); } }');
+        }
+        self::assertSame(['state' => 'active', 'plugin_file' => ''], BulkPasswordReset\View::companion_status());
+        ob_start();
+        (new Admin($this->jobs))->render();
+        $activeHtml = (string) ob_get_clean();
+        self::assertStringContainsString('Woudloper Breached Password Check is active.', $activeHtml);
+        self::assertStringContainsString('users.php?page=woudloper-breached-password-check', $activeHtml);
+        wp_cache_delete('plugins', 'plugins');
+    }
+
     private static function assertWPErrorCode(string $code, mixed $value): void
     {
         self::assertInstanceOf(WP_Error::class, $value);

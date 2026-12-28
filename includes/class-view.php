@@ -146,6 +146,7 @@ final class View {
 						</ul>
 						<details class="bpr-details"><summary><?php esc_html_e( 'Which accounts are protected?', 'bulk-password-reset' ); ?></summary><p><?php esc_html_e( 'Your own account, administrators, and accounts that can manage settings or edit users are always excluded.', 'bulk-password-reset' ); ?></p></details>
 					</section>
+					<?php $this->render_companion_card(); ?>
 					<section class="bpr-card bpr-card-body bpr-author">
 						<div class="bpr-author-heading">
 							<img class="bpr-author-logo" src="<?php echo esc_url( $logo ); ?>" width="56" height="56" alt="">
@@ -401,6 +402,105 @@ final class View {
 						</li>
 					<?php endforeach; ?>
 				</ul></div>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Detect whether Woudloper Breached Password Check is active, installed-but-inactive, or missing.
+	 *
+	 * @return array{state: string, plugin_file: string}
+	 */
+	public static function companion_status() {
+		if ( defined( 'WOUDLOPER_BREACHED_PASSWORD_CHECK_VERSION' ) || class_exists( '\WoudloperBreachedPasswordCheck\Admin' ) ) {
+			return array(
+				'state'       => 'active',
+				'plugin_file' => '',
+			);
+		}
+
+		if ( ! function_exists( 'get_plugins' ) && file_exists( ABSPATH . 'wp-admin/includes/plugin.php' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		if ( function_exists( 'get_plugins' ) ) {
+			$plugins = get_plugins();
+			foreach ( $plugins as $plugin_file => $data ) {
+				if ( ! is_string( $plugin_file ) || ! is_array( $data ) ) {
+					continue;
+				}
+				$text_domain = isset( $data['TextDomain'] ) && is_string( $data['TextDomain'] ) ? $data['TextDomain'] : '';
+				$is_match    = 'woudloper-breached-password-check/woudloper-breached-password-check.php' === $plugin_file
+					|| 'woudloper-breached-password-check' === $text_domain
+					|| 0 === strpos( $plugin_file, 'woudloper-breached-password-check/' );
+				if ( $is_match ) {
+					return array(
+						'state'       => 'inactive',
+						'plugin_file' => $plugin_file,
+					);
+				}
+			}
+		}
+
+		return array(
+			'state'       => 'missing',
+			'plugin_file' => '',
+		);
+	}
+
+	/**
+	 * Render the sidebar companion card for Woudloper Breached Password Check.
+	 *
+	 * @return void
+	 */
+	private function render_companion_card() {
+		$companion   = self::companion_status();
+		$state       = $companion['state'];
+		$plugin_file = $companion['plugin_file'];
+		?>
+		<section class="bpr-card bpr-card-body">
+			<div class="bpr-companion-header">
+				<h2><?php esc_html_e( 'Breached Passwords', 'bulk-password-reset' ); ?></h2>
+				<?php if ( 'active' === $state ) : ?>
+					<span class="bpr-pill bpr-pill--active"><?php esc_html_e( 'Active', 'bulk-password-reset' ); ?></span>
+				<?php elseif ( 'inactive' === $state ) : ?>
+					<span class="bpr-pill bpr-pill--warning"><?php esc_html_e( 'Installed · Inactive', 'bulk-password-reset' ); ?></span>
+				<?php else : ?>
+					<span class="bpr-pill"><?php esc_html_e( 'Optional', 'bulk-password-reset' ); ?></span>
+				<?php endif; ?>
+			</div>
+			<?php if ( 'active' === $state ) : ?>
+				<p><?php esc_html_e( 'Woudloper Breached Password Check is active. New, reset, and optional sign-in passwords can be screened against Have I Been Pwned range checks.', 'bulk-password-reset' ); ?></p>
+				<?php
+				if ( ( ! is_multisite() || is_super_admin() ) && current_user_can( 'manage_options' ) ) :
+					$companion_url = method_exists( '\WoudloperBreachedPasswordCheck\Admin', 'url' )
+						? \WoudloperBreachedPasswordCheck\Admin::url()
+						: admin_url( 'users.php?page=woudloper-breached-password-check' );
+					?>
+					<a class="bpr-author-link" href="<?php echo esc_url( $companion_url ); ?>"><?php esc_html_e( 'Open Breached Passwords', 'bulk-password-reset' ); ?></a>
+				<?php endif; ?>
+			<?php elseif ( 'inactive' === $state ) : ?>
+				<p><?php esc_html_e( 'Woudloper Breached Password Check is installed on this site, but currently deactivated. Activate it to block known compromised passwords.', 'bulk-password-reset' ); ?></p>
+				<?php
+				if ( '' !== $plugin_file && current_user_can( 'activate_plugin', $plugin_file ) ) :
+					$activate_url = wp_nonce_url(
+						admin_url( 'plugins.php?action=activate&plugin=' . rawurlencode( $plugin_file ) ),
+						'activate-plugin_' . $plugin_file
+					);
+					?>
+					<a class="bpr-author-link" href="<?php echo esc_url( $activate_url ); ?>"><?php esc_html_e( 'Activate Breached Passwords', 'bulk-password-reset' ); ?></a>
+					<?php
+				elseif ( current_user_can( 'activate_plugins' ) || is_super_admin() ) :
+					$plugins_url = is_multisite()
+						? network_admin_url( 'plugins.php?s=' . rawurlencode( 'Woudloper Breached Password Check' ) )
+						: admin_url( 'plugins.php?s=' . rawurlencode( 'Woudloper Breached Password Check' ) );
+					?>
+					<a class="bpr-author-link" href="<?php echo esc_url( $plugins_url ); ?>"><?php esc_html_e( 'Manage on Plugins screen', 'bulk-password-reset' ); ?></a>
+				<?php endif; ?>
+			<?php else : ?>
+				<p><?php esc_html_e( 'Pair with the free Woudloper Breached Password Check plugin to block known compromised passwords with Have I Been Pwned range checks.', 'bulk-password-reset' ); ?></p>
+				<a class="bpr-author-link" href="https://wordpress.org/plugins/woudloper-breached-password-check/" target="_blank" rel="noopener noreferrer">wordpress.org/plugins/woudloper-breached-password-check <span class="dashicons dashicons-external" aria-hidden="true"></span><span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'bulk-password-reset' ); ?></span></a>
 			<?php endif; ?>
 		</section>
 		<?php

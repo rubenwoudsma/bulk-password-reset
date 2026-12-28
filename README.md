@@ -2,7 +2,7 @@
 
 A free WordPress plugin for bulk password resets by role or selected users. No premium edition, user cap, runtime Composer dependency, telemetry, or external account is required.
 
-Download the [latest stable GitHub Release](https://github.com/rubenwoudsma/bulk-password-reset/releases/latest), including release notes, the installable ZIP and checksum, or install from [WordPress.org](https://wordpress.org/plugins/bulk-password-reset/). See the [security policy](SECURITY.md) for supported versions and the historical vulnerability boundary.
+Download the [latest stable GitHub Release](https://github.com/rubenwoudsma/bulk-password-reset/releases/latest), including release notes, the installable ZIP and checksum, or install from [WordPress.org](https://wordpress.org/plugins/bulk-password-reset/). Pair with the free companion plugin [Woudloper Breached Password Check](https://wordpress.org/plugins/woudloper-breached-password-check/) to screen new, reset and optional sign-in passwords against Have I Been Pwned `k`-anonymity range checks. See the [security policy](SECURITY.md) for supported versions and the historical vulnerability boundary.
 
 ## What administrators can do
 
